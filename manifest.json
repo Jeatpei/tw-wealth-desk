@@ -1,0 +1,25 @@
+{
+  "name": "台股＆期貨精品操盤室",
+  "short_name": "台股操盤室",
+  "description": "專為台灣投資人打造的個人財務與投資操盤室 PWA：整合台股 ETF、個股、台指期貨（大台／小台／微台）、多組投資組合替換與 PK 模擬、股息月曆、複利沙盤與免費即時大盤行情看板。",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0A111A",
+  "theme_color": "#0F1A28",
+  "orientation": "any",
+  "lang": "zh-TW",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

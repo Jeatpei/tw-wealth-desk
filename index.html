@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>台股＆期貨精品操盤室 — 個人財務與多組合投資戰情台</title>
+  <meta name="description" content="免費本機隱私台股＆期貨個人操盤室 PWA：整合台股 ETF、個股、台指期貨（大台／小台／微台）、多組投資組合替換與 PK 模擬、股息月曆、複利沙盤與免費即時大盤行情看板。" />
+  <meta name="theme-color" content="#0F1A28" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;800&family=Noto+Sans+TC:wght@500;700;900&family=Outfit:wght@700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Top Command Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icons/icon-192.png" alt="台股＆期貨精品操盤室圖示" class="brand-icon" />
+        <div class="brand-text">
+          <h1>台股＆期貨精品操盤室</h1>
+          <p class="brand-sub">TW Wealth Desk・本機隱私儲存・台股紅漲綠跌</p>
+        </div>
+      </div>
+
+      <!-- Center Portfolio Switcher (FunClass-inspired) -->
+      <div class="portfolio-switcher-wrap" aria-label="切換投資組合">
+        <span>💼</span>
+        <select id="portfolio-select" class="portfolio-select" aria-label="目前投資組合"></select>
+        <button type="button" id="btn-manage-portfolios" class="pill-action">🔄 管理／替換</button>
+      </div>
+
+      <!-- Right Tools -->
+      <div class="top-actions">
+        <button type="button" id="btn-privacy" class="tool-btn" title="一鍵隱私遮罩金額">
+          <span>🙈</span><span id="privacy-lbl">隱私遮罩</span>
+        </button>
+        <button type="button" id="btn-fullscreen" class="tool-btn" title="大螢幕全螢幕戰情模式">
+          <span>📺</span><span>全螢幕</span>
+        </button>
+        <button type="button" id="btn-backup" class="tool-btn" title="本機備份與還原">
+          <span>💾</span><span>備份</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ===================================================
+           PANEL 1: 操盤大螢幕 (Command Big Screen)
+           =================================================== -->
+      <section id="panel-overview" class="panel active" aria-labelledby="ov-h2">
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-label"><span>💎 總淨資產（含現金＋期貨權益）</span></div>
+            <div id="kpi-networth" class="kpi-val gold maskable">NT$ 0</div>
+            <div id="kpi-networth-sub" class="kpi-meta maskable">股票市值 NT$ 0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>📈 總未實現損益（現股＋期貨）</span></div>
+            <div id="kpi-pnl" class="kpi-val maskable">NT$ 0</div>
+            <div id="kpi-pnl-pct" class="kpi-meta">報酬率 0.00%</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>⚡ 台指期貨即時損益</span></div>
+            <div id="kpi-fut-pnl" class="kpi-val maskable">NT$ 0</div>
+            <div id="kpi-fut-meta" class="kpi-meta">目前無未平倉部位</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>🧧 預估年領股息</span></div>
+            <div id="kpi-div-yr" class="kpi-val gold maskable">NT$ 0</div>
+            <div id="kpi-div-mo" class="kpi-meta maskable">平均月領 NT$ 0（殖利率 0.0%）</div>
+          </div>
+        </div>
+
+        <div class="dashboard-split">
+          <!-- Asset Allocation Donut -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="ov-h2">🏛️ 資產配置戰情大螢幕</h2>
+                <p class="card-sub">即時掌握 ETF、個股、期貨帳戶與現金水位的黃金比例</p>
+              </div>
+              <button type="button" id="btn-go-swap" class="btn btn-gold btn-sm">⚖️ 替換／試算組合</button>
+            </div>
+            <div class="donut-wrap">
+              <canvas id="alloc-canvas" width="210" height="210"></canvas>
+              <div id="alloc-legend" class="alloc-legend"></div>
+            </div>
+            <div class="goal-bar-wrap">
+              <div style="display:flex;justify-content:space-between;font-size:0.8rem;font-weight:800;">
+                <span style="color:var(--ink-muted);">🎯 財務目標達成進度</span>
+                <span id="goal-pct-text" class="gold num maskable">0%</span>
+              </div>
+              <div class="goal-track">
+                <div id="goal-fill" class="goal-fill" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Target Price & Risk Radar -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>🚨 價位雷達＆期貨風控快訊</h2>
+                <p class="card-sub">自動掃描你的加碼便宜價、停利目標價與期貨維持率狀態</p>
+              </div>
+              <button type="button" id="btn-go-market" class="btn btn-sm">📡 看即時大盤</button>
+            </div>
+            <div id="radar-list" class="radar-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 2: 持股＆ETF 戰情表 (Holdings)
+           =================================================== -->
+      <section id="panel-holdings" class="panel" aria-labelledby="hold-h2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="hold-h2">📊 台股持股與 ETF 戰情表</h2>
+              <p class="card-sub">紅漲綠跌即時試算；可開啟「一鍵快改現價」快速更新收盤價，全站圖表秒重算</p>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-toggle-quick-price" class="btn">⚡ 一鍵快改現價</button>
+              <button type="button" id="btn-open-add-holding" class="btn btn-gold">＋ 新增台股／ETF</button>
+            </div>
+          </div>
+
+          <div class="cash-bar">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <div>
+                <span style="font-size:0.78rem;color:var(--ink-muted);display:block;font-weight:700;">💵 備用投資現金（台幣）</span>
+                <input type="number" id="input-cash" class="quick-price-input" style="width:130px;text-align:left;" step="10000" />
+              </div>
+              <div>
+                <span style="font-size:0.78rem;color:var(--ink-muted);display:block;font-weight:700;">🎯 財務目標金額（台幣）</span>
+                <input type="number" id="input-goal" class="quick-price-input" style="width:140px;text-align:left;" step="100000" />
+              </div>
+            </div>
+            <div style="font-size:0.84rem;color:var(--ink-secondary);font-weight:700;">
+              持股檔數：<strong id="hold-count" class="gold num">0</strong> 檔 ｜
+              現股總成本：<strong id="hold-cost-sum" class="num maskable">NT$ 0</strong>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>代號／名稱</th>
+                  <th>分類</th>
+                  <th class="num-col">持有股數（張）</th>
+                  <th class="num-col">均價</th>
+                  <th class="num-col">現價</th>
+                  <th class="num-col">市值</th>
+                  <th class="num-col">未實現損益</th>
+                  <th class="num-col">殖利率</th>
+                  <th class="num-col">操作</th>
+                </tr>
+              </thead>
+              <tbody id="holdings-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 3: 台指期貨戰情室 (TAIFEX Futures)
+           =================================================== -->
+      <section id="panel-futures" class="panel" aria-labelledby="fut-h2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="fut-h2">⚡ 台指期貨戰情室（大台 TX・小台 MTX・微台 TMF）</h2>
+              <p class="card-sub">支援多單／空單、大台每點 \$200、小台每點 \$50、微台每點 \$10 與即時保證金維持率監控</p>
+            </div>
+            <button type="button" id="btn-open-add-fut" class="btn btn-gold">＋ 新增期貨部位</button>
+          </div>
+
+          <!-- TX Live Point Simulator -->
+          <div class="futures-sim-bar">
+            <div class="sim-top-row">
+              <div>
+                <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700;">模擬目前台指期點數（拉動滑桿即時壓測損益與維持率）</div>
+                <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
+                  <span id="tx-spot-display" class="tx-spot-big num">23,200</span>
+                  <span id="tx-margin-ratio" class="radar-badge ok">維持率：安全</span>
+                </div>
+              </div>
+              <div class="tx-nudge-row">
+                <button type="button" class="btn btn-down btn-sm" data-txnudge="-100">-100</button>
+                <button type="button" class="btn btn-down btn-sm" data-txnudge="-50">-50</button>
+                <button type="button" class="btn btn-down btn-sm" data-txnudge="-10">-10</button>
+                <button type="button" class="btn btn-up btn-sm" data-txnudge="10">+10</button>
+                <button type="button" class="btn btn-up btn-sm" data-txnudge="50">+50</button>
+                <button type="button" class="btn btn-up btn-sm" data-txnudge="100">+100</button>
+              </div>
+            </div>
+            <input type="range" id="tx-spot-slider" class="tx-slider" min="18000" max="28000" step="5" value="23200" aria-label="模擬台指期點數" />
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.82rem;color:var(--ink-secondary);font-weight:700;">
+              <div>
+                期貨專戶入金（台幣）：
+                <input type="number" id="input-fut-cash" class="quick-price-input" style="width:120px;text-align:left;" step="10000" />
+              </div>
+              <div>
+                預估帳戶權益數：<strong id="fut-equity-val" class="gold num maskable">NT$ 0</strong> ｜
+                所需維持保證金：<strong id="fut-maint-val" class="num maskable">NT$ 0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="futures-grid">
+            <!-- Open Futures Positions -->
+            <div>
+              <h3 style="margin:0 0 10px;font-size:0.95rem;color:var(--gold-bright);">📋 目前期貨部位清單</h3>
+              <div id="futures-pos-list" class="pos-list"></div>
+            </div>
+
+            <!-- Single-Trade Risk & R:R Calculator -->
+            <div class="risk-calc-box">
+              <h3 style="margin:0 0 10px;font-size:0.95rem;color:var(--gold-bright);">🧮 單筆進場停損＆風報比計算機</h3>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="rc-contract">商品規格</label>
+                  <select id="rc-contract">
+                    <option value="TMF">微台指 TMF ($10/點)</option>
+                    <option value="MTX" selected>小台指 MTX ($50/點)</option>
+                    <option value="TX">大台指 TX ($200/點)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="rc-qty">口數</label>
+                  <input type="number" id="rc-qty" min="1" max="50" value="1" />
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="rc-entry">預計進場點</label>
+                  <input type="number" id="rc-entry" value="23200" step="10" />
+                </div>
+                <div class="field">
+                  <label for="rc-dir">方向</label>
+                  <select id="rc-dir">
+                    <option value="long">🔴 做多 (Long)</option>
+                    <option value="short">🟢 做空 (Short)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid-2">
+                <div class="field">
+                  <label for="rc-sl">停損點</label>
+                  <input type="number" id="rc-sl" value="23050" step="10" />
+                </div>
+                <div class="field">
+                  <label for="rc-tp">停利目標點</label>
+                  <input type="number" id="rc-tp" value="23550" step="10" />
+                </div>
+              </div>
+              <div id="rc-output" class="swap-result" style="margin-top:6px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 4: 投資組合替換＆PK 模擬器 (Portfolio Lab)
+           =================================================== -->
+      <section id="panel-lab" class="panel" aria-labelledby="lab-h2">
+        <div class="lab-grid">
+          <!-- A. Stock/ETF Swap Simulator -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="lab-h2">⚖️ 換股替換沙盤試算</h2>
+                <p class="card-sub">模擬賣出某檔標的轉買另一檔，先算清股息與殖利率變化再決定</p>
+              </div>
+            </div>
+            <div class="field">
+              <label for="swap-from">1. 選擇要賣出替換的現有持股</label>
+              <select id="swap-from"></select>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="swap-pct">賣出比例</label>
+                <select id="swap-pct">
+                  <option value="100">100% 全部換掉</option>
+                  <option value="50">50% 賣一半換股</option>
+                  <option value="25">25% 減碼換股</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="swap-to">2. 轉買目標標的</label>
+                <select id="swap-to"></select>
+              </div>
+            </div>
+            <div id="swap-result" class="swap-result"></div>
+            <div style="margin-top:12px;display:flex;justify-content:flex-end;">
+              <button type="button" id="btn-apply-swap" class="btn btn-gold">⚡ 一鍵套用此換股到目前組合</button>
+            </div>
+          </div>
+
+          <!-- B. Two-Portfolio Side-by-Side PK -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>🥊 兩套投資組合並排 PK</h2>
+                <p class="card-sub">直接比較「真實主力倉」vs「模擬調整倉」的收益、股息與風控</p>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="pk-select-a">組合 A</label>
+                <select id="pk-select-a"></select>
+              </div>
+              <div class="field">
+                <label for="pk-select-b">組合 B</label>
+                <select id="pk-select-b"></select>
+              </div>
+            </div>
+            <table class="pk-table">
+              <thead>
+                <tr>
+                  <th>比較指標</th>
+                  <th id="pk-head-a" class="gold">組合 A</th>
+                  <th id="pk-head-b" class="gold">組合 B</th>
+                </tr>
+              </thead>
+              <tbody id="pk-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- C. One-Click Taiwan Portfolio Templates -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>⚡ 一鍵套用／替換「台灣經典投資組合範本」</h2>
+              <p class="card-sub">可選擇「另存成新模擬倉」安心試算，或「直接替換目前組合」快速重建</p>
+            </div>
+          </div>
+          <div id="template-grid" class="template-grid"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 5: 股息月曆＆複利沙盤 (Dividends & Compounding)
+           =================================================== -->
+      <section id="panel-dividends" class="panel" aria-labelledby="div-h2">
+        <div class="dashboard-split">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 id="div-h2">🧧 1～12 月被動股息現金流瀑布</h2>
+                <p class="card-sub">依各檔 ETF／個股的配息月份與殖利率自動展開每月預估領息</p>
+              </div>
+              <strong id="div-total-badge" class="gold num maskable">年領 NT$ 0</strong>
+            </div>
+            <div class="chart-canvas-box">
+              <canvas id="div-canvas"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>🧮 複利滾雪球＆退休資產沙盤</h2>
+                <p class="card-sub">以目前淨資產當起點，模擬定期定額 5～25 年後的複利威力</p>
+              </div>
+              <strong id="comp-final-badge" class="gold num maskable">NT$ 0</strong>
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label>每月投入金額：<strong id="comp-mo-lbl" class="gold num">NT$ 20,000</strong></label>
+                <input type="range" id="comp-mo" min="0" max="100000" step="2000" value="20000" class="tx-slider" />
+              </div>
+              <div class="field">
+                <label>預期年化報酬率：<strong id="comp-rate-lbl" class="gold num">7.5%</strong></label>
+                <input type="range" id="comp-rate" min="2" max="15" step="0.5" value="7.5" class="tx-slider" />
+              </div>
+            </div>
+            <div class="field">
+              <label>投資年數：<strong id="comp-yrs-lbl" class="gold num">15 年</strong>（預估屆時每年 5% 提領月領 <strong id="comp-retire-mo" class="up num maskable">NT$ 0</strong>）</label>
+              <input type="range" id="comp-yrs" min="3" max="30" step="1" value="15" class="tx-slider" />
+            </div>
+            <div class="chart-canvas-box">
+              <canvas id="comp-canvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 6: 免費即時大盤行情看板 (Live Market Board)
+           =================================================== -->
+      <section id="panel-market" class="panel" aria-labelledby="mkt-h2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="mkt-h2">📡 免費即時大盤行情＆互動 K 線看板</h2>
+              <p class="card-sub">內嵌 TradingView 免費公開行情跑馬燈與大螢幕 K 線圖（連網時即時載入）</p>
+            </div>
+            <button type="button" id="btn-reload-tv" class="btn btn-sm">🔄 重新載入行情</button>
+          </div>
+
+          <div id="tv-ticker-wrap" class="tv-ticker-wrap"></div>
+
+          <div id="symbol-pills" class="symbol-pills"></div>
+
+          <div id="tv-chart-stage" class="tv-chart-stage"></div>
+          <p class="tv-fallback-note">
+            💡 提示：行情看板串接 TradingView 公開免登入報價，若處於無網路環境，其餘本機持股／台指期試算／替換組合功能仍可 100% 離線運作。
+          </p>
+        </div>
+      </section>
+
+      <!-- ===================================================
+           PANEL 7: 操盤紀律＆交易日記 (Discipline & Journal)
+           =================================================== -->
+      <section id="panel-journal" class="panel" aria-labelledby="jnl-h2">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2 id="jnl-h2">📓 下單前操盤紀律檢查表＆覆盤日記</h2>
+              <p class="card-sub">台指期與現股最怕情緒化追單，下單前勾過這 6 條鐵律再按送出！</p>
+            </div>
+            <span id="disc-status" class="radar-badge warn">尚未完成檢查</span>
+          </div>
+
+          <div id="discipline-grid" class="checklist-grid"></div>
+
+          <div style="border-top:1px solid var(--border);padding-top:14px;">
+            <h3 style="margin:0 0 10px;font-size:0.96rem;color:var(--gold-bright);">✍️ 新增今日操盤覆盤筆記</h3>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="jn-ticker">標的（如 2330、00878、小台指）</label>
+                <input type="text" id="jn-ticker" placeholder="例如：微台指 2 口多單" maxlength="24" />
+              </div>
+              <div class="field">
+                <label for="jn-pnl">本次結果／損益備註</label>
+                <input type="text" id="jn-pnl" placeholder="例如：+4,200 元（嚴守停利）" maxlength="24" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="jn-note">操作理由與檢討心得</label>
+              <textarea id="jn-note" placeholder="寫下進場依據、盤中情緒、下次可以做得更好的地方…"></textarea>
+            </div>
+            <button type="button" id="btn-save-journal" class="btn btn-gold">💾 記錄這筆操盤筆記</button>
+
+            <div id="journal-list" class="journal-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Bottom 7-Module Command Dock -->
+  <nav class="command-dock" aria-label="操盤室功能切換列">
+    <button type="button" class="dock-tab active" data-tab="overview" id="dock-overview">
+      <span class="dock-ico">🏛️</span><span>操盤大螢幕</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="holdings" id="dock-holdings">
+      <span class="dock-ico">📊</span><span>持股＆ETF</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="futures" id="dock-futures">
+      <span class="dock-ico">⚡</span><span>台指期貨</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="lab" id="dock-lab">
+      <span class="dock-ico">⚖️</span><span>組合替換PK</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="dividends" id="dock-dividends">
+      <span class="dock-ico">🧧</span><span>股息＆複利</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="market" id="dock-market">
+      <span class="dock-ico">📡</span><span>即時大盤</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="journal" id="dock-journal">
+      <span class="dock-ico">📓</span><span>操盤紀律</span>
+    </button>
+  </nav>
+
+  <!-- MODAL 1: Manage / Switch Portfolios -->
+  <div id="portfolio-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="pm-title">
+    <div class="modal-card">
+      <h3 id="pm-title">💼 管理與建立投資組合</h3>
+      <p style="margin:0 0 12px;font-size:0.82rem;color:var(--ink-muted);">
+        可同時管理多套真實倉與沙盤模擬倉，並於「⚖️ 組合替換PK」頁自由比較或一鍵套用範本。
+      </p>
+      <div id="portfolio-manage-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="new-pf-name" placeholder="輸入新投資組合名稱（例如：退休存股倉）" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface-inset);" maxlength="24" />
+        <button type="button" id="btn-create-pf" class="btn btn-gold">＋ 新增組合</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="btn-dup-pf" class="btn btn-sm">📋 複製目前組合</button>
+        <button type="button" class="btn" data-close="portfolio-modal">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Add / Edit Stock or ETF -->
+  <div id="holding-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="hm-title">
+    <div class="modal-card">
+      <h3 id="hm-title">📊 新增台股／ETF 持股</h3>
+      <div class="field">
+        <label for="hm-quick">⚡ 一鍵帶入台灣熱門標的（選填）</label>
+        <select id="hm-quick"></select>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="hm-code">股票代號</label>
+          <input type="text" id="hm-code" placeholder="0050 / 2330" maxlength="12" />
+        </div>
+        <div class="field">
+          <label for="hm-name">股票名稱</label>
+          <input type="text" id="hm-name" placeholder="元大台灣50" maxlength="16" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="hm-type">分類</label>
+          <select id="hm-type">
+            <option value="ETF">ETF</option>
+            <option value="個股">個股</option>
+            <option value="債券ETF">債券ETF</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="hm-shares">持有股數（1張 = 1000股）</label>
+          <input type="number" id="hm-shares" min="1" step="100" value="1000" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="hm-cost">平均成本價</label>
+          <input type="number" id="hm-cost" step="0.1" value="100" />
+        </div>
+        <div class="field">
+          <label for="hm-price">目前現價</label>
+          <input type="number" id="hm-price" step="0.1" value="105" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="hm-yield">預估年殖利率 (%)</label>
+          <input type="number" id="hm-yield" step="0.1" value="5.0" />
+        </div>
+        <div class="field">
+          <label for="hm-divfreq">配息週期</label>
+          <select id="hm-divfreq">
+            <option value="2,5,8,11">季配（2/5/8/11 月）</option>
+            <option value="1,4,7,10">季配（1/4/7/10 月）</option>
+            <option value="3,6,9,12">季配（3/6/9/12 月）</option>
+            <option value="1,2,3,4,5,6,7,8,9,10,11,12">月月配（1～12 月）</option>
+            <option value="1,7">半年配（1/7 月）</option>
+            <option value="8">年配（8 月）</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="hm-buy">便宜加碼提醒價（選填）</label>
+          <input type="number" id="hm-buy" step="0.1" placeholder="選填" />
+        </div>
+        <div class="field">
+          <label for="hm-sell">停利目標提醒價（選填）</label>
+          <input type="number" id="hm-sell" step="0.1" placeholder="選填" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close="holding-modal">取消</button>
+        <button type="button" id="btn-save-holding" class="btn btn-gold">💾 儲存持股</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Add TAIFEX Futures Position -->
+  <div id="futures-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fm-title">
+    <div class="modal-card">
+      <h3 id="fm-title">⚡ 新增台指期貨部位</h3>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="fm-contract">期貨商品</label>
+          <select id="fm-contract">
+            <option value="TMF">微台指 TMF（每點 $10）</option>
+            <option value="MTX">小台指 MTX（每點 $50）</option>
+            <option value="TX">大台指 TX（每點 $200）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="fm-dir">多空方向</label>
+          <select id="fm-dir">
+            <option value="long">🔴 做多 (Long)</option>
+            <option value="short">🟢 做空 (Short)</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="fm-qty">口數</label>
+          <input type="number" id="fm-qty" min="1" max="50" value="1" />
+        </div>
+        <div class="field">
+          <label for="fm-entry">進場成交點數</label>
+          <input type="number" id="fm-entry" step="5" value="23200" />
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="fm-sl">停損點數（選填）</label>
+          <input type="number" id="fm-sl" step="5" placeholder="例如：22900" />
+        </div>
+        <div class="field">
+          <label for="fm-tp">停利點數（選填）</label>
+          <input type="number" id="fm-tp" step="5" placeholder="例如：23700" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="fm-note">進場策略備註</label>
+        <input type="text" id="fm-note" placeholder="例如：站回月線波段多單" maxlength="32" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close="futures-modal">取消</button>
+        <button type="button" id="btn-save-fut" class="btn btn-gold">⚡ 加入部位</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Backup / Restore -->
+  <div id="backup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="bk-title">
+    <div class="modal-card">
+      <h3 id="bk-title">💾 本機財務資料備份與還原</h3>
+      <p style="margin:0 0 14px;font-size:0.84rem;color:var(--ink-secondary);">
+        所有持股、期貨、多組投資組合與交易日記均 100% 儲存在你自己的瀏覽器本機，不經過任何外部伺服器。建議定期匯出 `.json` 備份檔保存！
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button type="button" id="btn-export-json" class="btn btn-gold">⬇️ 下載全部操盤室資料 (.json)</button>
+        <label class="btn" style="cursor:pointer;">
+          ⬆️ 匯入備份檔還原資料
+          <input type="file" id="import-json-input" accept="application/json,.json" hidden />
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" data-close="backup-modal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

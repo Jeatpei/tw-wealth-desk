@@ -1,0 +1,1097 @@
+:root {
+  /* Modern Luxury Financial Command Desk — Obsidian Navy + Warm Gold + Taiwan Red-Up/Green-Down */
+  --bg-deep: #091019;
+  --bg-elevated: #0F1A28;
+  --surface: #142233;
+  --surface-hover: #1A2C42;
+  --surface-inset: #0C1521;
+
+  --ink: #F2F5F8;
+  --ink-secondary: #B8C4D2;
+  --ink-muted: #7C8FA6;
+
+  --border: #23354C;
+  --border-subtle: #1B2A3D;
+
+  --gold: #E2B24E;
+  --gold-bright: #F4CE74;
+  --gold-dim: rgba(226, 178, 78, 0.14);
+  --gold-border: rgba(226, 178, 78, 0.48);
+
+  /* Authentic Taiwan Stock Colors: Red = Gain/Up, Green = Loss/Down */
+  --tw-up: #F05252;
+  --tw-up-bg: rgba(240, 82, 82, 0.14);
+  --tw-down: #1EC281;
+  --tw-down-bg: rgba(30, 194, 129, 0.14);
+
+  --sky: #55A6E6;
+  --sky-bg: rgba(85, 166, 230, 0.14);
+  --warn: #F2A93B;
+  --warn-bg: rgba(242, 169, 59, 0.14);
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+
+  --shadow-panel: 0 12px 32px rgba(2, 6, 12, 0.45);
+  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  --font-num: 'Outfit', 'JetBrains Mono', system-ui, sans-serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background-color: var(--bg-deep);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+body {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(28, 55, 88, 0.42), transparent 70%),
+    linear-gradient(180deg, #091019 0%, #0C1624 100%);
+  background-attachment: fixed;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+  touch-action: manipulation;
+}
+
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.up { color: var(--tw-up); }
+.down { color: var(--tw-down); }
+.gold { color: var(--gold-bright); }
+
+/* Privacy Mask */
+body.privacy-masked .maskable {
+  filter: blur(7px);
+  user-select: none;
+}
+
+/* App Shell */
+.app-shell {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 12px 16px 104px;
+  min-height: 100vh;
+}
+
+/* =========================================================
+   TOP COMMAND BAR (FunClass-inspired Center Portfolio Switcher)
+   ========================================================= */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 10px 16px;
+  box-shadow: var(--shadow-panel);
+  margin-bottom: 14px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.brand-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  border: 1px solid var(--gold-border);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-text h1 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-sub {
+  margin: 1px 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Center Portfolio Switcher Pill */
+.portfolio-switcher-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface-inset);
+  border: 1px solid var(--gold-border);
+  border-radius: 999px;
+  padding: 4px 6px 4px 12px;
+}
+
+.portfolio-select {
+  background: transparent;
+  border: none;
+  color: var(--gold-bright);
+  font-weight: 800;
+  font-size: 0.92rem;
+  padding: 4px 4px;
+  cursor: pointer;
+  max-width: 240px;
+}
+
+.portfolio-select option {
+  background: var(--bg-elevated);
+  color: var(--ink);
+}
+
+.pill-action {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.14s ease;
+}
+
+.pill-action:hover {
+  background: rgba(226, 178, 78, 0.28);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.tool-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+  border-color: var(--gold-border);
+}
+
+.tool-btn.active {
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  border-color: var(--gold-border);
+}
+
+/* =========================================================
+   PANELS & SHARED CARDS
+   ========================================================= */
+.panel {
+  display: none;
+}
+
+.panel.active {
+  display: block;
+  animation: fadeUp 0.18s ease-out;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px;
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.card-head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.card-sub {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 15px;
+  border-radius: 11px;
+  font-weight: 800;
+  font-size: 0.86rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+  transition: background 0.14s ease, transform 0.08s ease, border-color 0.14s ease;
+}
+
+.btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--gold-border);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-gold {
+  background: linear-gradient(180deg, #EBC060 0%, #CFA03B 100%);
+  color: #0B121B;
+  border-color: #F4CE74;
+}
+
+.btn-gold:hover {
+  filter: brightness(1.06);
+  background: linear-gradient(180deg, #F2C96B 0%, #D9AA43 100%);
+  color: #0B121B;
+}
+
+.btn-up {
+  background: var(--tw-up-bg);
+  color: var(--tw-up);
+  border-color: rgba(240, 82, 82, 0.4);
+}
+
+.btn-down {
+  background: var(--tw-down-bg);
+  color: var(--tw-down);
+  border-color: rgba(30, 194, 129, 0.4);
+}
+
+.btn-sm {
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  border-radius: 9px;
+}
+
+/* =========================================================
+   TAB 1: COMMAND BIG SCREEN (操盤大螢幕)
+   ========================================================= */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.kpi-card {
+  background: linear-gradient(180deg, var(--surface) 0%, var(--bg-elevated) 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 15px 16px;
+  min-width: 0;
+}
+
+.kpi-card.highlight {
+  border-color: var(--gold-border);
+  background: linear-gradient(180deg, rgba(226, 178, 78, 0.1) 0%, var(--bg-elevated) 100%);
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kpi-val {
+  font-family: var(--font-num);
+  font-size: clamp(1.3rem, 2.3vw, 1.75rem);
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-meta {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+.dashboard-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+#alloc-canvas {
+  width: 210px;
+  height: 210px;
+  flex-shrink: 0;
+}
+
+.alloc-legend {
+  flex: 1;
+  min-width: 170px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.alloc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.alloc-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.alloc-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.radar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.radar-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+}
+
+.radar-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.radar-badge.buy { background: var(--tw-down-bg); color: var(--tw-down); }
+.radar-badge.sell { background: var(--tw-up-bg); color: var(--tw-up); }
+.radar-badge.warn { background: var(--warn-bg); color: var(--warn); }
+.radar-badge.ok { background: var(--sky-bg); color: var(--sky); }
+
+/* Progress Bar */
+.goal-bar-wrap {
+  margin-top: 10px;
+}
+
+.goal-track {
+  width: 100%;
+  height: 11px;
+  border-radius: 999px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.goal-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #CFA03B, #F4CE74);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+/* =========================================================
+   TAB 2: HOLDINGS TABLE (台股持股與 ETF)
+   ========================================================= */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  min-width: 780px;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 11px 12px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-weight: 800;
+  font-size: 0.76rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.data-table tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tr:hover td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.num-col {
+  text-align: right !important;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+.ticker-code {
+  font-family: var(--font-num);
+  font-weight: 900;
+  color: var(--gold-bright);
+  font-size: 0.92rem;
+}
+
+.ticker-name {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.cat-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.quick-price-input {
+  width: 82px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1px solid var(--gold-border);
+  background: var(--bg-elevated);
+  color: var(--gold-bright);
+  font-family: var(--font-num);
+  font-weight: 800;
+  text-align: right;
+}
+
+.cash-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+}
+
+/* =========================================================
+   TAB 3: TAIFEX FUTURES WAR ROOM (台指期貨戰情室)
+   ========================================================= */
+.futures-sim-bar {
+  background: linear-gradient(180deg, rgba(226, 178, 78, 0.09) 0%, var(--surface-inset) 100%);
+  border: 1px solid var(--gold-border);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.sim-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.tx-spot-big {
+  font-family: var(--font-num);
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  font-weight: 900;
+  color: var(--gold-bright);
+}
+
+.tx-nudge-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tx-slider {
+  width: 100%;
+  accent-color: var(--gold);
+  margin: 4px 0 8px;
+}
+
+.futures-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+  gap: 14px;
+}
+
+.pos-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pos-card {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 13px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.dir-badge {
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+
+.dir-long { background: var(--tw-up-bg); color: var(--tw-up); }
+.dir-short { background: var(--tw-down-bg); color: var(--tw-down); }
+
+.risk-calc-box {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+}
+
+.form-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.field {
+  margin-bottom: 10px;
+}
+
+.field label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+
+.field input, .field select, .field textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.field textarea {
+  min-height: 78px;
+  resize: vertical;
+}
+
+/* =========================================================
+   TAB 4: PORTFOLIO REPLACE & PK LAB (投資組合替換＆PK)
+   ========================================================= */
+.lab-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.swap-result {
+  margin-top: 12px;
+  padding: 13px;
+  border-radius: 12px;
+  background: var(--surface-inset);
+  border: 1px solid var(--gold-border);
+  font-size: 0.85rem;
+}
+
+.swap-delta-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.swap-delta-row:last-child {
+  border-bottom: none;
+}
+
+.pk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  margin-top: 10px;
+}
+
+.pk-table th, .pk-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: right;
+}
+
+.pk-table th:first-child, .pk-table td:first-child {
+  text-align: left;
+  color: var(--ink-muted);
+  font-weight: 700;
+}
+
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.tpl-card {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tpl-card h4 {
+  margin: 0 0 4px;
+  font-size: 0.96rem;
+  color: var(--gold-bright);
+}
+
+.tpl-card p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+/* =========================================================
+   TAB 5: DIVIDENDS & COMPOUNDING
+   ========================================================= */
+.chart-canvas-box {
+  width: 100%;
+  height: 250px;
+  position: relative;
+}
+
+.chart-canvas-box canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* =========================================================
+   TAB 6: LIVE MARKET BOARD (免費即時大盤行情看板)
+   ========================================================= */
+.tv-ticker-wrap {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  margin-bottom: 12px;
+}
+
+.symbol-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 12px;
+}
+
+.sym-pill {
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.sym-pill.active {
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  border-color: var(--gold-border);
+}
+
+.tv-chart-stage {
+  width: 100%;
+  height: 500px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  position: relative;
+}
+
+.tv-fallback-note {
+  margin-top: 8px;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
+
+/* =========================================================
+   TAB 7: DISCIPLINE & JOURNAL
+   ========================================================= */
+.checklist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 9px;
+  margin-bottom: 16px;
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.check-item.checked {
+  border-color: var(--tw-down);
+  background: var(--tw-down-bg);
+}
+
+.check-item input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--gold);
+  flex-shrink: 0;
+}
+
+.journal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.journal-entry {
+  background: var(--surface-inset);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+/* =========================================================
+   BOTTOM 7-MODULE COMMAND DOCK (FunClass-inspired)
+   ========================================================= */
+.command-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 18px;
+  background: rgba(12, 22, 35, 0.95);
+  border: 1px solid var(--gold-border);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65);
+  max-width: calc(100vw - 16px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  backdrop-filter: blur(10px);
+}
+
+.command-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 78px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  color: var(--ink-muted);
+  font-size: 0.73rem;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.dock-tab .dock-ico {
+  font-size: 1.18rem;
+  line-height: 1.1;
+}
+
+.dock-tab:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+}
+
+.dock-tab.active {
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  border-color: var(--gold-border);
+}
+
+/* Modals */
+.modal-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(5, 10, 18, 0.78);
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-backdrop.open {
+  display: flex;
+}
+
+.modal-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--gold-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  padding: 20px;
+  width: min(500px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.modal-card h3 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+  color: var(--gold-bright);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-18px);
+  background: var(--surface);
+  color: var(--gold-bright);
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-border);
+  font-weight: 800;
+  font-size: 0.85rem;
+  z-index: 1500;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 1024px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .portfolio-switcher-wrap {
+    justify-content: space-between;
+  }
+
+  .top-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-split,
+  .futures-grid,
+  .lab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: 10px 10px 96px;
+  }
+
+  .card {
+    padding: 13px;
+    border-radius: 16px;
+  }
+
+  .brand-sub {
+    display: none;
+  }
+
+  .portfolio-select {
+    max-width: 170px;
+    font-size: 0.85rem;
+  }
+
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .kpi-card {
+    padding: 11px 12px;
+  }
+
+  .kpi-val {
+    font-size: 1.15rem;
+  }
+
+  .dock-tab {
+    min-width: 66px;
+    padding: 6px 7px;
+    font-size: 0.68rem;
+  }
+
+  .tv-chart-stage {
+    height: 380px;
+  }
+}
