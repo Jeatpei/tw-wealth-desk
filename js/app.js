@@ -151,7 +151,7 @@ function computePortfolioMetrics(pf) {
   let futInitMargin = 0;
   let futMaintMargin = 0;
   (pf.futures || []).forEach((f) => {
-    const res = calcFuturesPosPnL(f, pf.txSpot || 23200);
+    const res = calcFuturesPosPnL(f, pf.txSpot || 38040);
     futPnl += res.pnl;
     futInitMargin += res.initMargin;
     futMaintMargin += res.maintMargin;
@@ -218,9 +218,27 @@ function renderPortfolioSwitcher() {
   sel.value = state.activePortfolioId;
 }
 
+function renderDataFreshness() {
+  const el = document.getElementById('data-freshness');
+  if (!el) return;
+  const meta = state.dataMeta;
+  if (!meta || !meta.asOf) {
+    el.innerHTML = '⚠️ <strong>尚未匯入真真投資空間資料</strong>：目前價格可能是範本或手動輸入，沒有來源日期，不能當下單依據。請到「備份／匯入」匯入真真提供的資料檔。';
+    return;
+  }
+  const ageDays = Math.floor((Date.now() - new Date(`${meta.asOf}T13:30:00+08:00`).getTime()) / 86400000);
+  const stale = ageDays > 4;
+  const plan = Array.isArray(meta.mondayPlan) && meta.mondayPlan.length
+    ? `<div style="margin-top:6px;">${meta.mondayPlan.map((p) => `・${escapeHtml(p)}`).join('<br>')}</div>`
+    : '';
+  el.innerHTML = `${stale ? '🚨' : '🧠'} <strong>真真投資空間資料：${escapeHtml(meta.asOf)} 收盤</strong>（${escapeHtml(meta.source || '')}）${stale ? '——已過期，更新前不下買賣結論' : ''}` +
+    (meta.focus ? `<div style="margin-top:4px;">${escapeHtml(meta.focus)}</div>` : '') + plan;
+}
+
 function renderOverview() {
   const pf = getActivePortfolio();
   const m = computePortfolioMetrics(pf);
+  renderDataFreshness();
 
   document.getElementById('kpi-networth').textContent = fmtTWD(m.netWorth);
   document.getElementById('kpi-networth-sub').textContent =
@@ -308,11 +326,27 @@ function renderOverview() {
     }
   });
 
+  // 真真自選股雷達：距買進價排序；觀察／紅燈未清不亮買進燈
+  (Array.isArray(state.watchlist) ? state.watchlist : [])
+    .filter((w) => w.buyPrice && typeof w.distanceBuyPct === 'number' && w.distanceBuyPct <= 30)
+    .sort((a, b) => a.distanceBuyPct - b.distanceBuyPct)
+    .slice(0, 6)
+    .forEach((w) => {
+      const dist = `${w.distanceBuyPct >= 0 ? '+' : ''}${w.distanceBuyPct.toFixed(1)}%`;
+      if (w.status === 'observe' || w.status === 'quality-red' || w.status === 'candidate') {
+        alerts.push({ badge: 'warn', tag: '👀 觀察不進場', text: `${w.code} ${w.name} 現價 ${w.price}，距買進價 ${dist}；${w.note || '檢查清單未清，先觀察'}` });
+      } else if (w.distanceBuyPct <= 0) {
+        alerts.push({ badge: 'buy', tag: '🟢 進買進區', text: `${w.code} ${w.name} 現價 ${w.price} ≤ 買進價 ${w.buyPrice}（${dist}），買前先過檢查清單` });
+      } else {
+        alerts.push({ badge: 'ok', tag: '🎯 接近買進價', text: `${w.code} ${w.name} 現價 ${w.price}，距買進價 ${w.buyPrice} 還有 ${dist}` });
+      }
+    });
+
   if (alerts.length === 0) {
     alerts.push({ badge: 'ok', tag: '✅ 全部正常', text: '目前持股均在合理區間內，沒有觸發異常風險警報。' });
   }
 
-  alerts.slice(0, 5).forEach((al) => {
+  alerts.slice(0, 8).forEach((al) => {
     const item = document.createElement('div');
     item.className = 'radar-item';
     item.innerHTML = `<span>${escapeHtml(al.text)}</span><span class="radar-badge ${al.badge}">${al.tag}</span>`;
@@ -405,8 +439,8 @@ function renderFutures() {
   const pf = getActivePortfolio();
   const m = computePortfolioMetrics(pf);
 
-  document.getElementById('tx-spot-display').textContent = (pf.txSpot || 23200).toLocaleString('zh-TW');
-  document.getElementById('tx-spot-slider').value = pf.txSpot || 23200;
+  document.getElementById('tx-spot-display').textContent = (pf.txSpot || 38040).toLocaleString('zh-TW');
+  document.getElementById('tx-spot-slider').value = pf.txSpot || 38040;
   document.getElementById('input-fut-cash').value = pf.futuresAccountCash || 0;
   document.getElementById('fut-equity-val').textContent = fmtTWD(m.futEquity);
   document.getElementById('fut-maint-val').textContent = fmtTWD(m.futMaintMargin);
@@ -432,7 +466,7 @@ function renderFutures() {
     list.innerHTML = `<div class="pos-card" style="justify-content:center;color:var(--ink-muted);">目前無未平倉台指期貨部位，點右上角「＋ 新增期貨部位」即可建立大台／小台／微台模擬！</div>`;
   } else {
     pf.futures.forEach((f) => {
-      const res = calcFuturesPosPnL(f, pf.txSpot || 23200);
+      const res = calcFuturesPosPnL(f, pf.txSpot || 38040);
       const cls = res.pnl > 0 ? 'up' : res.pnl < 0 ? 'down' : '';
       const card = document.createElement('div');
       card.className = 'pos-card';
@@ -474,7 +508,7 @@ function renderFutures() {
 function renderRiskCalc() {
   const spec = FUTURES_SPECS[document.getElementById('rc-contract').value] || FUTURES_SPECS.MTX;
   const qty = Math.max(1, Number(document.getElementById('rc-qty').value) || 1);
-  const entry = Number(document.getElementById('rc-entry').value) || 23200;
+  const entry = Number(document.getElementById('rc-entry').value) || 38040;
   const dir = document.getElementById('rc-dir').value;
   const sl = Number(document.getElementById('rc-sl').value) || 23050;
   const tp = Number(document.getElementById('rc-tp').value) || 23550;
@@ -925,7 +959,7 @@ function computeStressAtShock(pf, shockPct) {
   const stockDiff = stressedStockVal - base.stockValue;
   const stockPct = base.stockValue > 0 ? (stockDiff / base.stockValue) * 100 : 0;
 
-  const baseSpot = pf.txSpot || 23200;
+  const baseSpot = pf.txSpot || 38040;
   const stressedSpot = Math.round(baseSpot * (1 + shock));
   let stressedFutPnl = 0;
   let futMaintMargin = 0;
@@ -993,7 +1027,7 @@ function renderStressTest() {
   disp.textContent = `${shock > 0 ? '+' : ''}${shock}%`;
   disp.className = `tx-spot-big num ${shock > 0 ? 'up' : shock < 0 ? 'down' : 'gold'}`;
   document.getElementById('stress-tx-after').textContent =
-    `台指壓測點數：${res.stressedSpot.toLocaleString('zh-TW')} 點（原 ${(pf.txSpot || 23200).toLocaleString('zh-TW')} 點）`;
+    `台指壓測點數：${res.stressedSpot.toLocaleString('zh-TW')} 點（原 ${(pf.txSpot || 38040).toLocaleString('zh-TW')} 點）`;
 
   // KPIs
   document.getElementById('st-networth').textContent = fmtTWD(res.stressedNetWorth);
@@ -1367,7 +1401,7 @@ function initEvents() {
   document.getElementById('tx-spot-slider').addEventListener('input', (e) => setTxSpot(Number(e.target.value)));
   document.querySelectorAll('[data-txnudge]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const cur = getActivePortfolio().txSpot || 23200;
+      const cur = getActivePortfolio().txSpot || 38040;
       setTxSpot(cur + Number(btn.dataset.txnudge));
     });
   });
@@ -1382,7 +1416,7 @@ function initEvents() {
   });
 
   document.getElementById('btn-open-add-fut').addEventListener('click', () => {
-    document.getElementById('fm-entry').value = getActivePortfolio().txSpot || 23200;
+    document.getElementById('fm-entry').value = getActivePortfolio().txSpot || 38040;
     document.getElementById('fm-sl').value = '';
     document.getElementById('fm-tp').value = '';
     document.getElementById('fm-note').value = '';
@@ -1396,7 +1430,7 @@ function initEvents() {
       contract: document.getElementById('fm-contract').value,
       dir: document.getElementById('fm-dir').value,
       qty: Math.max(1, Number(document.getElementById('fm-qty').value) || 1),
-      entry: Number(document.getElementById('fm-entry').value) || pf.txSpot || 23200,
+      entry: Number(document.getElementById('fm-entry').value) || pf.txSpot || 38040,
       stopLoss: Number(document.getElementById('fm-sl').value) || null,
       takeProfit: Number(document.getElementById('fm-tp').value) || null,
       note: document.getElementById('fm-note').value.trim()
@@ -1517,6 +1551,61 @@ function initEvents() {
       showToast('✅ 備份資料已完整還原！');
     } catch {
       showToast('備份檔格式不正確');
+    }
+    e.target.value = '';
+  });
+
+  // 真真投資空間合併匯入：只更新價格／估值／雷達，不覆寫股數、成本、現金、期貨
+  document.getElementById('import-zhenzhen-input').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (data.format !== 'zhenzhen-investment-v1' || !Array.isArray(data.watchlist)) throw new Error();
+      const byCode = new Map(data.watchlist.map((w) => [String(w.code), w]));
+      let updated = 0;
+      state.portfolios.forEach((pf) => {
+        if (data.txSpot) pf.txSpot = data.txSpot;
+        (pf.holdings || []).forEach((h) => {
+          const w = byCode.get(String(h.code));
+          if (!w) return;
+          h.price = w.price;
+          if (w.buyPrice) h.buyPrice = w.buyPrice;
+          h.fairValue = w.fairValue ?? h.fairValue ?? null;
+          h.priceDate = w.priceDate || data.asOf;
+          h.priceSource = w.priceSource || data.source;
+          updated += 1;
+        });
+      });
+      state.watchlist = data.watchlist;
+      state.dataMeta = {
+        asOf: data.asOf,
+        source: data.source,
+        focus: data.focus || '',
+        mondayPlan: data.mondayPlan || []
+      };
+      if (data.actualPortfolio) {
+        const ap = data.actualPortfolio;
+        const existing = state.portfolios.findIndex((p) => p.id === 'pf_zhenzhen_actual');
+        const pf = {
+          id: 'pf_zhenzhen_actual',
+          name: ap.name || '🧠 真真匯入：實際部位對照',
+          cash: ap.cash || 0,
+          goalAmount: ap.goalAmount || 7000000,
+          futuresAccountCash: 0,
+          txSpot: data.txSpot || 38040,
+          holdings: (ap.holdings || []).map((h) => ({ divMonths: [8], ...h })),
+          futures: []
+        };
+        if (existing >= 0) state.portfolios[existing] = pf;
+        else state.portfolios.push(pf);
+      }
+      saveState();
+      document.getElementById('backup-modal').classList.remove('open');
+      renderAll();
+      showToast(`🧠 已匯入真真資料（${data.asOf}）：自選 ${data.watchlist.length} 檔、更新持股價格 ${updated} 筆，原組合股數與現金未動`);
+    } catch {
+      showToast('真真資料檔格式不正確');
     }
     e.target.value = '';
   });

@@ -7,20 +7,21 @@ export const FUTURES_SPECS = {
 };
 
 // 熱門台股 ETF 與權值股快速參考清單（方便快速新增或換股試算）
+// 價格為 2026-12-24 收盤參考（Finnhub），下單前請匯入真真最新資料檔，不要用範本價下單
 export const POPULAR_TW_SECURITIES = [
-  { code: '0050', name: '元大台灣50', type: 'ETF', price: 196, yieldPct: 2.8, divMonths: [1, 7] },
+  { code: '0050', name: '元大台灣50', type: 'ETF', price: 89.25, yieldPct: 2.8, divMonths: [1, 7] },
   { code: '006208', name: '富邦台50', type: 'ETF', price: 112, yieldPct: 2.7, divMonths: [7, 11] },
-  { code: '00878', name: '國泰永續高股息', type: 'ETF', price: 22.8, yieldPct: 8.2, divMonths: [2, 5, 8, 11] },
-  { code: '0056', name: '元大高股息', type: 'ETF', price: 37.5, yieldPct: 8.6, divMonths: [1, 4, 7, 10] },
+  { code: '00878', name: '國泰永續高股息', type: 'ETF', price: 27.71, yieldPct: 8.2, divMonths: [2, 5, 8, 11] },
+  { code: '0056', name: '元大高股息', type: 'ETF', price: 44.76, yieldPct: 8.6, divMonths: [1, 4, 7, 10] },
   { code: '00919', name: '群益台灣精選高息', type: 'ETF', price: 23.6, yieldPct: 9.8, divMonths: [3, 6, 9, 12] },
-  { code: '00713', name: '元大台灣高息低波', type: 'ETF', price: 54.5, yieldPct: 8.4, divMonths: [3, 6, 9, 12] },
+  { code: '00713', name: '元大台灣高息低波', type: 'ETF', price: 57.8, yieldPct: 8.4, divMonths: [3, 6, 9, 12] },
   { code: '00929', name: '復華台灣科技優息', type: 'ETF', price: 18.8, yieldPct: 7.2, divMonths: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] },
   { code: '00679B', name: '元大美債20年', type: '債券ETF', price: 29.8, yieldPct: 4.5, divMonths: [2, 5, 8, 11] },
-  { code: '2330', name: '台積電', type: '個股', price: 1060, yieldPct: 1.7, divMonths: [3, 6, 9, 12] },
+  { code: '2330', name: '台積電', type: '個股', price: 2120, yieldPct: 1.7, divMonths: [3, 6, 9, 12] },
   { code: '2317', name: '鴻海', type: '個股', price: 188, yieldPct: 3.1, divMonths: [7] },
-  { code: '2454', name: '聯發科', type: '個股', price: 1380, yieldPct: 4.2, divMonths: [1, 7] },
+  { code: '2454', name: '聯發科', type: '個股', price: 3515, yieldPct: 4.2, divMonths: [1, 7] },
   { code: '2881', name: '富邦金', type: '個股', price: 91, yieldPct: 3.8, divMonths: [8] },
-  { code: '2891', name: '中信金', type: '個股', price: 39.5, yieldPct: 4.9, divMonths: [8] },
+  { code: '2891', name: '中信金', type: '個股', price: 56.4, yieldPct: 4.9, divMonths: [8] },
   { code: '2412', name: '中華電', type: '個股', price: 124, yieldPct: 3.9, divMonths: [8] }
 ];
 
@@ -32,7 +33,7 @@ export const PORTFOLIO_TEMPLATES = [
     cash: 350000,
     goalAmount: 5000000,
     futuresAccountCash: 250000,
-    txSpot: 23200,
+    txSpot: 38040,
     holdings: [
       { id: 'h1', code: '0050', name: '元大台灣50', type: 'ETF', shares: 3000, avgCost: 168, price: 196, yieldPct: 2.8, divMonths: [1, 7], buyPrice: 175, sellPrice: 225 },
       { id: 'h2', code: '00878', name: '國泰永續高股息', type: 'ETF', shares: 15000, avgCost: 21.4, price: 22.8, yieldPct: 8.2, divMonths: [2, 5, 8, 11], buyPrice: 21.0, sellPrice: 26.0 },
@@ -50,7 +51,7 @@ export const PORTFOLIO_TEMPLATES = [
     cash: 200000,
     goalAmount: 5000000,
     futuresAccountCash: 0,
-    txSpot: 23200,
+    txSpot: 38040,
     holdings: [
       { id: 'm1', code: '0056', name: '元大高股息', type: 'ETF', shares: 16000, avgCost: 36.2, price: 37.5, yieldPct: 8.6, divMonths: [1, 4, 7, 10], buyPrice: 34.0, sellPrice: 42.0 },
       { id: 'm2', code: '00878', name: '國泰永續高股息', type: 'ETF', shares: 25000, avgCost: 21.8, price: 22.8, yieldPct: 8.2, divMonths: [2, 5, 8, 11], buyPrice: 21.0, sellPrice: 25.5 },
@@ -65,7 +66,7 @@ export const PORTFOLIO_TEMPLATES = [
     cash: 300000,
     goalAmount: 8000000,
     futuresAccountCash: 300000,
-    txSpot: 23200,
+    txSpot: 38040,
     holdings: [
       { id: 'g1', code: '0050', name: '元大台灣50', type: 'ETF', shares: 5000, avgCost: 172, price: 196, yieldPct: 2.8, divMonths: [1, 7], buyPrice: 175, sellPrice: 230 },
       { id: 'g2', code: '2330', name: '台積電', type: '個股', shares: 800, avgCost: 940, price: 1060, yieldPct: 1.7, divMonths: [3, 6, 9, 12], buyPrice: 960, sellPrice: 1250 },
@@ -82,7 +83,7 @@ export const PORTFOLIO_TEMPLATES = [
     cash: 100000,
     goalAmount: 3000000,
     futuresAccountCash: 0,
-    txSpot: 23200,
+    txSpot: 38040,
     holdings: [],
     futures: []
   }

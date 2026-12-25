@@ -45,8 +45,8 @@
         <button type="button" id="btn-fullscreen" class="tool-btn" title="大螢幕全螢幕戰情模式">
           <span>📺</span><span>全螢幕</span>
         </button>
-        <button type="button" id="btn-backup" class="tool-btn" title="本機備份與還原">
-          <span>💾</span><span>備份</span>
+        <button type="button" id="btn-backup" class="tool-btn" title="本機備份、還原與匯入真真投資空間資料">
+          <span>💾</span><span>備份／匯入</span>
         </button>
       </div>
     </header>
@@ -56,6 +56,7 @@
            PANEL 1: 操盤大螢幕 (Command Big Screen)
            =================================================== -->
       <section id="panel-overview" class="panel active" aria-labelledby="ov-h2">
+        <div id="data-freshness" class="card" style="margin-bottom:14px;padding:12px 16px;font-size:0.86rem;line-height:1.6;"></div>
         <div class="kpi-grid">
           <div class="kpi-card highlight">
             <div class="kpi-label"><span>💎 總淨資產（含現金＋期貨權益）</span></div>
@@ -204,7 +205,7 @@
                 <button type="button" class="btn btn-up btn-sm" data-txnudge="100">+100</button>
               </div>
             </div>
-            <input type="range" id="tx-spot-slider" class="tx-slider" min="18000" max="28000" step="5" value="23200" aria-label="模擬台指期點數" />
+            <input type="range" id="tx-spot-slider" class="tx-slider" min="25000" max="55000" step="5" value="38040" aria-label="模擬台指期點數" />
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-size:0.82rem;color:var(--ink-secondary);font-weight:700;">
               <div>
                 期貨專戶入金（台幣）：
@@ -777,6 +778,13 @@
           ⬆️ 匯入備份檔還原資料
           <input type="file" id="import-json-input" accept="application/json,.json" hidden />
         </label>
+        <label class="btn btn-gold" style="cursor:pointer;">
+          🧠 匯入真真投資空間資料（合併，不覆寫你的持股／現金／期貨）
+          <input type="file" id="import-zhenzhen-input" accept="application/json,.json" hidden />
+        </label>
+        <p style="margin:0;font-size:0.8rem;color:var(--ink-secondary);line-height:1.6;">
+          真真匯入只更新價格、合理價、買進價、資料日期與價位雷達，並另建「真真匯入」組合供對照；你原本組合的股數、成本、現金與期貨部位不會被改掉。
+        </p>
       </div>
       <div class="modal-actions">
         <button type="button" class="btn" data-close="backup-modal">關閉</button>
