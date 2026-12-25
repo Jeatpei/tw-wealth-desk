@@ -15,6 +15,16 @@ import {
   drawStressCurve,
   drawBacktestChart
 } from './charts.js';
+import {
+  CORE_TW_SYMBOLS,
+  twseCache,
+  fetchTwseLiveQuotes,
+  resolveSymbolQuote,
+  buildSeriesForSymbol,
+  drawTaiwanMarketChart,
+  formatPrice,
+  getTaiwanExternalLinks
+} from './market.js';
 
 const STORAGE_KEY = 'tw_wealth_desk_v1';
 
@@ -71,6 +81,13 @@ const ui = {
   editingHoldingId: null,
   tvLoaded: false,
   activeTvSymbol: TRADINGVIEW_SYMBOLS[0].symbol,
+  activeMarketCode: 'TAIEX',
+  zzFilter: 'all',
+  marketHoverIdx: -1,
+  currentMarketQuote: null,
+  currentMarketSeries: null,
+  globalTickerMounted: false,
+  twseAutoTried: false,
   pkA: state.portfolios[0]?.id || '',
   pkB: state.portfolios[1]?.id || state.portfolios[0]?.id || '',
   stressShock: -15,
@@ -724,14 +741,305 @@ function renderDividendsAndCompounding() {
 }
 
 // =========================================================
-// TAB 6: Live Market Board (Free TradingView Widgets)
+// TAB 6: Taiwan Live Market War Room (零黑畫面台股戰情看盤)
 // =========================================================
-function mountTradingViewWidgets(force = false) {
-  if (ui.tvLoaded && !force) return;
-  ui.tvLoaded = true;
+const ZZ_STATUS_META = {
+  holding: { label: '🟢 實際持有', cls: 'buy' },
+  wait: { label: '⏳ 合理等待', cls: '' },
+  observe: { label: '🟡 觀察重估', cls: 'fair' },
+  candidate: { label: '🔵 候選觀察', cls: 'cost' },
+  'quality-red': { label: '🔴 品質紅燈', cls: 'red' }
+};
 
-  // 1. Ticker Tape
+function getMarketCardCodes() {
+  const pf = getActivePortfolio();
+  const seen = new Set();
+  const list = [];
+  const pushCode = (code) => {
+    const c = String(code || '').trim().toUpperCase();
+    if (!c || seen.has(c)) return;
+    seen.add(c);
+    list.push(c);
+  };
+
+  pushCode('TAIEX');
+  // 優先列出目前組合持股（最貼身！）
+  (pf?.holdings || []).forEach((h) => pushCode(h.code));
+  // 補齊核心常看大盤 ETF 與權值股
+  CORE_TW_SYMBOLS.forEach((s) => pushCode(s.code));
+  // 若使用者剛搜尋了不在列表裡的任意股號，也補上
+  if (ui.activeMarketCode) pushCode(ui.activeMarketCode);
+
+  return list.slice(0, 12);
+}
+
+async function renderTaiwanMarketBoard({ refreshTwse = false } = {}) {
+  const badge = document.getElementById('mkt-source-badge');
+  const syncBtn = document.getElementById('btn-sync-twse-prices');
+
+  // 先立刻用現有資料（真真／組合／內建）秒繪畫面，確保 0 秒黑畫面！
+  renderMarketQuoteCards();
+  renderSelectedMarketChart();
+  renderZhenzhenMarketRadar();
+
+  // 首次進頁或手動點「抓取證交所最新行情」時，嘗試連線台灣證交所 OpenAPI
+  if (refreshTwse || !ui.twseAutoTried) {
+    ui.twseAutoTried = true;
+    if (badge) badge.textContent = '⏳ 正在連線台灣證交所官方 OpenAPI 抓取最新收盤行情…';
+    const res = await fetchTwseLiveQuotes();
+    if (res.ok) {
+      if (syncBtn) syncBtn.hidden = false;
+      renderMarketQuoteCards();
+      renderSelectedMarketChart();
+      renderZhenzhenMarketRadar();
+      if (refreshTwse) {
+        showToast(`📡 已更新台灣證交所官方收盤行情（共 ${res.count} 檔）！`);
+      }
+    } else if (refreshTwse) {
+      showToast('目前無法直連證交所（可能受網路／瀏覽器限制），已自動維持真真／本機報價，零黑畫面！');
+    }
+  }
+
+  // 更新資料源狀態徽章
+  if (badge) {
+    if (twseCache.loaded) {
+      badge.textContent = `📡 ${twseCache.sourceNote}`;
+    } else if (state.dataMeta?.asOf) {
+      badge.textContent = `🧠 已連動真真收盤資料（${state.dataMeta.asOf}・共 ${(state.watchlist || []).length} 檔）`;
+    } else {
+      badge.textContent = '📊 本機組合即時參考模式（零黑畫面・匯入真真檔或連網即可同步收盤）';
+    }
+  }
+  if (syncBtn) {
+    syncBtn.hidden = !twseCache.loaded;
+  }
+}
+
+function renderMarketQuoteCards() {
+  const grid = document.getElementById('tw-quote-grid');
+  if (!grid) return;
+  const pf = getActivePortfolio();
+  const codes = getMarketCardCodes();
+
+  grid.innerHTML = '';
+  codes.forEach((code) => {
+    const q = resolveSymbolQuote(code, { state, currentPortfolio: pf });
+    const isUp = q.changePct >= 0;
+    const colorCls = isUp ? 'tw-up' : 'tw-down';
+    const sign = isUp ? '+' : '';
+    const isActive = ui.activeMarketCode === q.code;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `tw-quote-card${isActive ? ' active' : ''}`;
+    btn.dataset.marketCode = q.code;
+    btn.innerHTML = `
+      <div class="tw-qc-top">
+        <span>${escapeHtml(q.code)}</span>
+        <span>${escapeHtml(q.type)}</span>
+      </div>
+      <div class="tw-qc-name">${escapeHtml(q.name)}</div>
+      <div class="tw-qc-price ${colorCls}">${formatPrice(q.price)}</div>
+      <div class="tw-qc-chg ${colorCls}">${sign}${q.changePct.toFixed(2)}%${q.buyPrice ? `・買 ${formatPrice(q.buyPrice)}` : ''}</div>
+    `;
+    btn.addEventListener('click', () => {
+      selectMarketSymbol(q.code);
+    });
+    grid.appendChild(btn);
+  });
+}
+
+function selectMarketSymbol(code) {
+  const clean = String(code || 'TAIEX').trim().toUpperCase();
+  if (!clean) return;
+  ui.activeMarketCode = clean;
+  ui.marketHoverIdx = -1;
+  renderMarketQuoteCards();
+  renderSelectedMarketChart();
+  renderZhenzhenMarketRadar();
+}
+
+function renderSelectedMarketChart() {
+  const pf = getActivePortfolio();
+  const q = resolveSymbolQuote(ui.activeMarketCode, { state, currentPortfolio: pf });
+  const series = buildSeriesForSymbol(q);
+  ui.currentMarketQuote = q;
+  ui.currentMarketSeries = series;
+
+  const isUp = q.changePct >= 0;
+  const colorCls = isUp ? 'tw-up' : 'tw-down';
+  const sign = isUp ? '+' : '';
+
+  const titleEl = document.getElementById('tw-chart-title');
+  const priceEl = document.getElementById('tw-chart-price');
+  const chgEl = document.getElementById('tw-chart-chg');
+  const srcEl = document.getElementById('tw-chart-source');
+  const pillsEl = document.getElementById('tw-level-pills');
+  const linksEl = document.getElementById('tw-portal-links');
+
+  if (titleEl) titleEl.textContent = `${q.name} (${q.code})`;
+  if (priceEl) {
+    priceEl.textContent = formatPrice(q.price);
+    priceEl.className = `tw-big-price ${colorCls}`;
+  }
+  if (chgEl) {
+    chgEl.textContent = `${sign}${q.changePct.toFixed(2)}%`;
+    chgEl.className = colorCls;
+  }
+  if (srcEl) {
+    srcEl.textContent = q.sourceLabel;
+  }
+
+  // 關鍵價位小徽章（買進限價 / 合理價 / 持股均價 / 狀態 / 備註）
+  if (pillsEl) {
+    const pills = [];
+    if (q.buyPrice) {
+      const distTxt = Number.isFinite(q.distanceBuyPct)
+        ? `（距 ${q.distanceBuyPct >= 0 ? '+' : ''}${q.distanceBuyPct.toFixed(1)}%）`
+        : '';
+      pills.push(`<span class="tw-level-pill buy">🟢 買進限價 ${formatPrice(q.buyPrice)}${distTxt}</span>`);
+    }
+    if (q.fairValue) {
+      pills.push(`<span class="tw-level-pill fair">🟡 合理價 ${formatPrice(q.fairValue)}</span>`);
+    }
+    if (q.avgCost) {
+      pills.push(`<span class="tw-level-pill cost">🔵 我的均價 ${formatPrice(q.avgCost)}</span>`);
+    }
+    if (q.status && ZZ_STATUS_META[q.status]) {
+      const sm = ZZ_STATUS_META[q.status];
+      pills.push(`<span class="tw-level-pill ${sm.cls}">${sm.label}</span>`);
+    }
+    if (q.note) {
+      pills.push(`<span class="tw-level-pill">📝 ${escapeHtml(q.note)}</span>`);
+    }
+    pillsEl.innerHTML = pills.join('');
+  }
+
+  // 一鍵直達台灣四大免費即時看盤按鈕
+  if (linksEl) {
+    const links = getTaiwanExternalLinks(q.code);
+    linksEl.innerHTML = links.map((lk) => `
+      <a href="${lk.url}" target="_blank" rel="noopener noreferrer" class="tw-portal-link">${lk.label} ↗</a>
+    `).join('');
+  }
+
+  const canvas = document.getElementById('tw-market-canvas');
+  if (canvas) {
+    drawTaiwanMarketChart(canvas, q, series, ui.marketHoverIdx);
+  }
+}
+
+function renderZhenzhenMarketRadar() {
+  const box = document.getElementById('zz-radar-box');
+  const sub = document.getElementById('zz-radar-sub');
+  const filterRow = document.getElementById('zz-filter-row');
+  const tbody = document.getElementById('zz-radar-tbody');
+  if (!box || !tbody) return;
+
+  const list = state.watchlist || [];
+  if (list.length === 0) {
+    if (sub) sub.textContent = '尚未匯入真真投資空間資料檔。到右上「💾 備份／匯入 → 🧠 匯入真真投資空間資料」即可在此解鎖完整自選估值雷達表！';
+    if (filterRow) filterRow.innerHTML = '';
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--ink-muted);padding:16px;">目前尚未匯入真真自選清單（上方台股報價與互動走勢已可直接使用）</td></tr>`;
+    return;
+  }
+
+  if (sub) {
+    const dt = state.dataMeta?.asOf || '已匯入';
+    sub.textContent = `資料基準：${dt}（共 ${list.length} 檔自選觀察股）— 點任一列即可切到上方看互動走勢＆開即時 K 線`;
+  }
+
+  const filters = [
+    { id: 'all', label: `全部 (${list.length})` },
+    { id: 'core', label: '核心五檔' },
+    { id: 'holding', label: '🟢 實際持有' },
+    { id: 'observe', label: '🟡 觀察／🔴 紅燈' },
+    { id: 'near', label: '🎯 距買進價 25% 內' }
+  ];
+
+  if (filterRow) {
+    filterRow.innerHTML = '';
+    filters.forEach((f) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `btn btn-sm${ui.zzFilter === f.id ? ' btn-gold' : ''}`;
+      btn.textContent = f.label;
+      btn.addEventListener('click', () => {
+        ui.zzFilter = f.id;
+        renderZhenzhenMarketRadar();
+      });
+      filterRow.appendChild(btn);
+    });
+  }
+
+  const coreCodes = new Set(['0050', '0056', '00878', '00713', '00937B']);
+  const filtered = list.filter((w) => {
+    if (ui.zzFilter === 'core') return coreCodes.has(String(w.code));
+    if (ui.zzFilter === 'holding') return w.status === 'holding';
+    if (ui.zzFilter === 'observe') return w.status === 'observe' || w.status === 'quality-red' || w.status === 'candidate';
+    if (ui.zzFilter === 'near') return Number.isFinite(w.distanceBuyPct) && w.distanceBuyPct <= 25;
+    return true;
+  });
+
+  tbody.innerHTML = '';
+  filtered.forEach((w) => {
+    const tr = document.createElement('tr');
+    const isActive = String(w.code).toUpperCase() === ui.activeMarketCode;
+    if (isActive) tr.classList.add('active');
+    const sm = ZZ_STATUS_META[w.status] || { label: w.status || '--', cls: '' };
+    const distStr = Number.isFinite(w.distanceBuyPct)
+      ? `${w.distanceBuyPct >= 0 ? '+' : ''}${w.distanceBuyPct.toFixed(1)}%`
+      : '--';
+    const distCls = Number.isFinite(w.distanceBuyPct) && w.distanceBuyPct <= 10 ? 'tw-down' : '';
+
+    tr.innerHTML = `
+      <td><strong>${escapeHtml(w.code)}</strong> ${escapeHtml(w.name)}</td>
+      <td style="font-family:var(--font-num);font-weight:800;">${formatPrice(w.price)}</td>
+      <td style="font-family:var(--font-num);">${w.fairValue ? formatPrice(w.fairValue) : '--'}</td>
+      <td style="font-family:var(--font-num);color:var(--tw-down);font-weight:800;">${w.buyPrice ? formatPrice(w.buyPrice) : '--'}</td>
+      <td style="font-family:var(--font-num);font-weight:800;" class="${distCls}">${distStr}</td>
+      <td><span class="tw-level-pill ${sm.cls}">${sm.label}</span></td>
+      <td style="color:var(--ink-muted);max-width:260px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(w.note || '--')}</td>
+    `;
+    tr.addEventListener('click', () => {
+      selectMarketSymbol(w.code);
+      document.getElementById('tw-market-canvas')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    tbody.appendChild(tr);
+  });
+}
+
+function syncTwsePricesToPortfolio() {
+  if (!twseCache.loaded) {
+    showToast('請先點「🔄 抓取證交所最新行情」取得公開收盤價！');
+    return;
+  }
+  const pf = getActivePortfolio();
+  let updated = 0;
+  const today = new Date().toISOString().slice(0, 10);
+  (pf.holdings || []).forEach((h) => {
+    const row = twseCache.byCode.get(String(h.code).trim().toUpperCase());
+    if (row && Number.isFinite(row.close) && row.close > 0) {
+      h.price = row.close;
+      h.priceDate = today;
+      h.priceSource = '台灣證交所 OpenAPI 收盤';
+      updated += 1;
+    }
+  });
+  const taiex = twseCache.byCode.get('TAIEX');
+  if (taiex && Number.isFinite(taiex.close)) {
+    pf.txSpot = Math.round(taiex.close);
+  }
+  saveState();
+  renderAll();
+  showToast(updated > 0 ? `⚡ 已將證交所最新收盤價同步至 ${updated} 檔持股！` : '目前持股代號在證交所今日資料中無符合項目（櫃買／債券ETF請用真真檔同步）');
+}
+
+function mountGlobalTickerTape(force = false) {
+  if (ui.globalTickerMounted && !force) return;
   const tapeWrap = document.getElementById('tv-ticker-wrap');
+  if (!tapeWrap) return;
+  ui.globalTickerMounted = true;
   tapeWrap.innerHTML = '';
   const tapeContainer = document.createElement('div');
   tapeContainer.className = 'tradingview-widget-container';
@@ -739,15 +1047,14 @@ function mountTradingViewWidgets(force = false) {
   tapeScript.type = 'text/javascript';
   tapeScript.src = 'https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js';
   tapeScript.async = true;
+  // 僅放免費授權 100% 正常顯示的美股與匯率，徹底移除會顯示紅驚嘆號的 TWSE 標的！
   tapeScript.textContent = JSON.stringify({
     symbols: [
-      { proName: 'TWSE:TAIEX', title: '台灣加權' },
-      { proName: 'TWSE:2330', title: '台積電' },
-      { proName: 'TWSE:0050', title: '元大台灣50' },
-      { proName: 'TWSE:00878', title: '國泰高股息' },
       { proName: 'FOREXCOM:SPXUSD', title: 'S&P 500' },
       { proName: 'FOREXCOM:NSXUSD', title: 'NASDAQ 100' },
-      { proName: 'FX_IDC:USDTWD', title: '美元/台幣' }
+      { proName: 'FOREXCOM:DJI', title: '道瓊工業' },
+      { proName: 'FX_IDC:USDTWD', title: '美元/台幣' },
+      { proName: 'OANDA:XAUUSD', title: '國際黃金' }
     ],
     showSymbolLogo: false,
     isTransparent: true,
@@ -757,53 +1064,6 @@ function mountTradingViewWidgets(force = false) {
   });
   tapeContainer.appendChild(tapeScript);
   tapeWrap.appendChild(tapeContainer);
-
-  // 2. Symbol Pills
-  const pills = document.getElementById('symbol-pills');
-  pills.innerHTML = '';
-  TRADINGVIEW_SYMBOLS.forEach((s) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = `sym-pill${ui.activeTvSymbol === s.symbol ? ' active' : ''}`;
-    btn.textContent = s.label;
-    btn.addEventListener('click', () => {
-      ui.activeTvSymbol = s.symbol;
-      pills.querySelectorAll('.sym-pill').forEach((b) => b.classList.toggle('active', b === btn));
-      mountTradingViewChart(s.symbol);
-    });
-    pills.appendChild(btn);
-  });
-
-  mountTradingViewChart(ui.activeTvSymbol);
-}
-
-function mountTradingViewChart(symbol) {
-  const stage = document.getElementById('tv-chart-stage');
-  stage.innerHTML = '';
-  const wrap = document.createElement('div');
-  wrap.className = 'tradingview-widget-container';
-  wrap.style.width = '100%';
-  wrap.style.height = '100%';
-  const script = document.createElement('script');
-  script.type = 'text/javascript';
-  script.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
-  script.async = true;
-  script.textContent = JSON.stringify({
-    autosize: true,
-    symbol,
-    interval: 'D',
-    timezone: 'Asia/Taipei',
-    theme: 'dark',
-    style: '1',
-    locale: 'zh_TW',
-    backgroundColor: 'rgba(12, 21, 33, 1)',
-    gridColor: 'rgba(35, 53, 76, 0.35)',
-    allow_symbol_change: true,
-    calendar: false,
-    support_host: 'https://www.tradingview.com'
-  });
-  wrap.appendChild(script);
-  stage.appendChild(wrap);
 }
 
 // =========================================================
@@ -1230,7 +1490,7 @@ function switchTab(tabId) {
     }, 20);
   }
   if (tabId === 'dividends') setTimeout(renderDividendsAndCompounding, 20);
-  if (tabId === 'market') mountTradingViewWidgets(false);
+  if (tabId === 'market') setTimeout(() => renderTaiwanMarketBoard({ refreshTwse: false }), 20);
 }
 
 function renderAll() {
@@ -1244,6 +1504,7 @@ function renderAll() {
     renderBacktest();
   }
   if (ui.activeTab === 'dividends') renderDividendsAndCompounding();
+  if (ui.activeTab === 'market') renderTaiwanMarketBoard({ refreshTwse: false });
   renderJournal();
 }
 
@@ -1496,11 +1757,68 @@ function initEvents() {
     document.getElementById(id).addEventListener('input', renderDividendsAndCompounding);
   });
 
-  // Live Market reload
+  // Taiwan Live Market War Room events
   document.getElementById('btn-reload-tv').addEventListener('click', () => {
-    mountTradingViewWidgets(true);
-    showToast('🔄 已重新載入 TradingView 即時行情看板');
+    renderTaiwanMarketBoard({ refreshTwse: true });
+    const det = document.getElementById('global-ticker-details');
+    if (det && det.open) mountGlobalTickerTape(true);
   });
+
+  const syncTwseBtn = document.getElementById('btn-sync-twse-prices');
+  if (syncTwseBtn) {
+    syncTwseBtn.addEventListener('click', syncTwsePricesToPortfolio);
+  }
+
+  const mktSearchForm = document.getElementById('mkt-search-form');
+  if (mktSearchForm) {
+    mktSearchForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('mkt-search-input');
+      const code = (inp?.value || '').trim().toUpperCase();
+      if (!code) {
+        showToast('請輸入台股或 ETF 代號，例如 2317 或 00919');
+        return;
+      }
+      selectMarketSymbol(code);
+      if (inp) inp.value = '';
+      showToast(`🔍 已切換至「${code}」互動走勢與一鍵看盤`);
+    });
+  }
+
+  const mktCanvas = document.getElementById('tw-market-canvas');
+  if (mktCanvas) {
+    const updateHover = (clientX) => {
+      if (!ui.currentMarketQuote || !ui.currentMarketSeries) return;
+      const rect = mktCanvas.getBoundingClientRect();
+      const padL = 16;
+      const padR = 68;
+      const chartW = Math.max(1, rect.width - padL - padR);
+      const relX = Math.max(0, Math.min(chartW, clientX - rect.left - padL));
+      const pts = ui.currentMarketSeries.points;
+      const idx = Math.round((relX / chartW) * Math.max(pts.length - 1, 1));
+      if (idx !== ui.marketHoverIdx) {
+        ui.marketHoverIdx = idx;
+        drawTaiwanMarketChart(mktCanvas, ui.currentMarketQuote, ui.currentMarketSeries, idx);
+      }
+    };
+    mktCanvas.addEventListener('mousemove', (e) => updateHover(e.clientX));
+    mktCanvas.addEventListener('mouseleave', () => {
+      ui.marketHoverIdx = -1;
+      if (ui.currentMarketQuote && ui.currentMarketSeries) {
+        drawTaiwanMarketChart(mktCanvas, ui.currentMarketQuote, ui.currentMarketSeries, -1);
+      }
+    });
+    mktCanvas.addEventListener('touchmove', (e) => {
+      if (e.touches && e.touches[0]) updateHover(e.touches[0].clientX);
+    }, { passive: true });
+  }
+
+  const globalDet = document.getElementById('global-ticker-details');
+  if (globalDet) {
+    globalDet.addEventListener('toggle', () => {
+      if (globalDet.open) mountGlobalTickerTape(false);
+    });
+  }
 
   // Journal save
   document.getElementById('btn-save-journal').addEventListener('click', () => {
@@ -1656,6 +1974,7 @@ function initEvents() {
       renderStressTest();
       renderBacktest();
     }
+    if (ui.activeTab === 'market') renderSelectedMarketChart();
   });
 }
 

@@ -399,25 +399,92 @@
       </section>
 
       <!-- ===================================================
-           PANEL 6: 免費即時大盤行情看板 (Live Market Board)
+           PANEL 6: 台股零黑畫面即時大盤＆互動走勢戰情室 (Taiwan Market War Room)
            =================================================== -->
       <section id="panel-market" class="panel" aria-labelledby="mkt-h2">
         <div class="card">
           <div class="card-head">
             <div>
-              <h2 id="mkt-h2">📡 免費即時大盤行情＆互動 K 線看板</h2>
-              <p class="card-sub">內嵌 TradingView 免費公開行情跑馬燈與大螢幕 K 線圖（連網時即時載入）</p>
+              <h2 id="mkt-h2">📡 台股即時大盤＆互動走勢戰情室</h2>
+              <p class="card-sub">串接台灣證交所免費公開行情 × 真真收盤估值 × 自繪紅漲綠跌互動走勢＋一鍵直達台灣即時 K 線（告別黑畫面）</p>
             </div>
-            <button type="button" id="btn-reload-tv" class="btn btn-sm">🔄 重新載入行情</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btn-sync-twse-prices" class="btn btn-sm btn-gold" hidden>⚡ 同步證交所收盤價到持股</button>
+              <button type="button" id="btn-reload-tv" class="btn btn-sm">🔄 抓取證交所最新行情</button>
+            </div>
           </div>
 
-          <div id="tv-ticker-wrap" class="tv-ticker-wrap"></div>
+          <div class="mkt-toolbar">
+            <span id="mkt-source-badge" class="mkt-source-badge">📡 準備載入台股行情資料源…</span>
+            <form id="mkt-search-form" class="mkt-search-form">
+              <input type="text" id="mkt-search-input" placeholder="輸入任意股號如 2317 / 00919" maxlength="10" autocomplete="off" />
+              <button type="submit" class="btn btn-sm">🔍 看這檔</button>
+            </form>
+          </div>
 
-          <div id="symbol-pills" class="symbol-pills"></div>
+          <!-- 台股核心大盤與熱門持股報價卡片牆 -->
+          <div id="tw-quote-grid" class="tw-quote-grid"></div>
 
-          <div id="tv-chart-stage" class="tv-chart-stage"></div>
+          <!-- 自繪互動台股走勢圖 ＋ 關鍵價位線 ＋ 一鍵開台股看盤 -->
+          <div class="tw-chart-card">
+            <div class="tw-chart-head">
+              <div>
+                <div class="tw-chart-price-line">
+                  <strong id="tw-chart-title" style="font-size:1.12rem;">台灣加權指數 (TAIEX)</strong>
+                  <span id="tw-chart-price" class="tw-big-price tw-up">38,040</span>
+                  <span id="tw-chart-chg" style="font-family:var(--font-num);font-weight:900;font-size:0.95rem;" class="tw-up">+2.06%</span>
+                </div>
+                <div id="tw-level-pills" class="tw-level-pills"></div>
+              </div>
+              <div id="tw-chart-source" style="font-size:0.76rem;color:var(--ink-muted);font-weight:700;"></div>
+            </div>
+
+            <div class="tw-canvas-wrap">
+              <canvas id="tw-market-canvas" aria-label="台股互動走勢與關鍵價位圖"></canvas>
+            </div>
+
+            <!-- 一鍵直達台灣四大免費即時看盤 -->
+            <div class="tw-portal-bar">
+              <span style="font-size:0.78rem;font-weight:800;color:var(--gold-bright);">🚀 一鍵開這檔真實盤中 K 線：</span>
+              <div id="tw-portal-links" style="display:flex;gap:7px;flex-wrap:wrap;"></div>
+            </div>
+          </div>
+
+          <!-- 真真自選觀察股估值雷達表（匯入真真 JSON 後自動解鎖 32 檔清單） -->
+          <div id="zz-radar-box" class="zz-radar-box">
+            <div class="card-head" style="margin-bottom:8px;">
+              <div>
+                <h3 style="margin:0;font-size:0.98rem;">🧠 真真自選觀察股＆估值位階清單</h3>
+                <p id="zz-radar-sub" class="card-sub" style="margin-top:2px;">點任一檔股票，上方立即切換互動走勢、買進限價線與一鍵看盤連結</p>
+              </div>
+            </div>
+            <div id="zz-filter-row" class="zz-filter-row"></div>
+            <div class="zz-table-wrap">
+              <table class="zz-table">
+                <thead>
+                  <tr>
+                    <th>代號 / 名稱</th>
+                    <th>現價</th>
+                    <th>合理價</th>
+                    <th>買進限價</th>
+                    <th>距買進價</th>
+                    <th>狀態</th>
+                    <th>備註</th>
+                  </tr>
+                </thead>
+                <tbody id="zz-radar-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 美股與匯率國際風向球（僅掛載免費可正常顯示之美股與匯率，無台股紅驚嘆號） -->
+          <details id="global-ticker-details" class="global-ticker-details">
+            <summary>🌍 展開美股＆美元／台幣國際風向球（S&amp;P 500・NASDAQ 100・道瓊・USD/TWD）</summary>
+            <div id="tv-ticker-wrap" class="tv-ticker-wrap"></div>
+          </details>
+
           <p class="tv-fallback-note">
-            💡 提示：行情看板串接 TradingView 公開免登入報價，若處於無網路環境，其餘本機持股／台指期試算／替換組合功能仍可 100% 離線運作。
+            💡 說明：台股報價優先嘗試連線「台灣證交所官方 OpenAPI 免費公開資料」，若遇盤中休市、網路或瀏覽器跨域限制，則自動無縫顯示「🧠 真真投資空間收盤檔」或「本機組合現價」，永遠零黑畫面；需要盤中逐筆分 K 時，點上方四顆台股看盤按鈕即可一鍵開啟。
           </p>
         </div>
       </section>

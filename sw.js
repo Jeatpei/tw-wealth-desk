@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tw-wealth-desk-v3';
+const CACHE_NAME = 'tw-wealth-desk-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './icons/icon-512.png',
   './data/presets.js',
   './js/charts.js',
+  './js/market.js',
   './js/app.js'
 ];
 
