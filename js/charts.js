@@ -191,3 +191,177 @@ export function drawCompoundCurve(canvas, points) {
   }
   ctx.fillText(`第${points[n - 1].year}年`, xOf(n - 1), h - 10);
 }
+
+// 情境壓力測試曲線（大盤漲跌幅 -45% ~ +25% 對應總淨值與期貨安全線）
+export function drawStressCurve(canvas, points, currentShock) {
+  const { ctx, w, h } = setupCanvas(canvas, canvas.clientWidth || 560, 235);
+  const padL = 56;
+  const padR = 16;
+  const padT = 22;
+  const padB = 30;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const vals = points.map((p) => p.netWorth);
+  const minV = Math.min(...vals) * 0.92;
+  const maxV = Math.max(...vals, 100000) * 1.06;
+  const span = Math.max(1, maxV - minV);
+
+  const xOf = (i) => padL + (i / (points.length - 1)) * plotW;
+  const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(124, 143, 166, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#7C8FA6';
+  ctx.font = '700 10.5px "Outfit", sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const v = minV + (span * i) / 4;
+    const y = yOf(v);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+    ctx.stroke();
+    ctx.fillText(`${Math.round(v / 10000)}萬`, padL - 7, y + 4);
+  }
+
+  // Danger background zone where futures maintRatio < 100%
+  points.forEach((p, i) => {
+    if (p.marginDanger) {
+      const x1 = i === 0 ? padL : (xOf(i - 1) + xOf(i)) / 2;
+      const x2 = i === points.length - 1 ? w - padR : (xOf(i) + xOf(i + 1)) / 2;
+      ctx.fillStyle = 'rgba(240, 82, 82, 0.14)';
+      ctx.fillRect(x1, padT, x2 - x1, plotH);
+    }
+  });
+
+  // Net worth line
+  ctx.beginPath();
+  points.forEach((p, i) => {
+    if (i === 0) ctx.moveTo(xOf(i), yOf(p.netWorth));
+    else ctx.lineTo(xOf(i), yOf(p.netWorth));
+  });
+  ctx.strokeStyle = '#F4CE74';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Active shock vertical marker
+  let closestIdx = 0;
+  let bestDiff = 999;
+  points.forEach((p, i) => {
+    const d = Math.abs(p.shock - currentShock);
+    if (d < bestDiff) {
+      bestDiff = d;
+      closestIdx = i;
+    }
+  });
+  const cx = xOf(closestIdx);
+  const cy = yOf(points[closestIdx].netWorth);
+  ctx.beginPath();
+  ctx.moveTo(cx, padT);
+  ctx.lineTo(cx, padT + plotH);
+  ctx.strokeStyle = currentShock < 0 ? '#1EC281' : '#F05252';
+  ctx.lineWidth = 1.6;
+  ctx.setLineDash([4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+  ctx.fillStyle = currentShock < 0 ? '#1EC281' : '#F05252';
+  ctx.fill();
+  ctx.strokeStyle = '#091019';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // X-axis shock ticks
+  ctx.fillStyle = '#B8C4D2';
+  ctx.font = '700 10.5px "Outfit", sans-serif';
+  ctx.textAlign = 'center';
+  points.forEach((p, i) => {
+    if (i % 2 === 0 || i === points.length - 1) {
+      ctx.fillText(`${p.shock > 0 ? '+' : ''}${p.shock}%`, xOf(i), h - 10);
+    }
+  });
+}
+
+// 8 年歷史回測曲線（你的策略暖金實線 vs 大盤 0050 基準天藍虛線）
+export function drawBacktestChart(canvas, series) {
+  const { ctx, w, h } = setupCanvas(canvas, canvas.clientWidth || 560, 240);
+  const padL = 56;
+  const padR = 16;
+  const padT = 22;
+  const padB = 30;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const allVals = series.flatMap((s) => [s.strategy, s.benchmark]);
+  const minV = Math.min(...allVals) * 0.9;
+  const maxV = Math.max(...allVals, 100000) * 1.08;
+  const span = Math.max(1, maxV - minV);
+
+  const xOf = (i) => padL + (i / (series.length - 1)) * plotW;
+  const yOf = (v) => padT + plotH - ((v - minV) / span) * plotH;
+
+  // Grid
+  ctx.strokeStyle = 'rgba(124, 143, 166, 0.16)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#7C8FA6';
+  ctx.font = '700 10.5px "Outfit", sans-serif';
+  ctx.textAlign = 'right';
+  for (let i = 0; i <= 4; i++) {
+    const v = minV + (span * i) / 4;
+    const y = yOf(v);
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(w - padR, y);
+    ctx.stroke();
+    ctx.fillText(`${Math.round(v / 10000)}萬`, padL - 7, y + 4);
+  }
+
+  // Fill under strategy curve
+  const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+  grad.addColorStop(0, 'rgba(226, 178, 78, 0.30)');
+  grad.addColorStop(1, 'rgba(226, 178, 78, 0.02)');
+  ctx.beginPath();
+  ctx.moveTo(xOf(0), padT + plotH);
+  series.forEach((s, i) => ctx.lineTo(xOf(i), yOf(s.strategy)));
+  ctx.lineTo(xOf(series.length - 1), padT + plotH);
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  // Benchmark dashed sky line (0050)
+  ctx.beginPath();
+  series.forEach((s, i) => {
+    if (i === 0) ctx.moveTo(xOf(i), yOf(s.benchmark));
+    else ctx.lineTo(xOf(i), yOf(s.benchmark));
+  });
+  ctx.strokeStyle = '#55A6E6';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([5, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Strategy solid gold line
+  ctx.beginPath();
+  series.forEach((s, i) => {
+    if (i === 0) ctx.moveTo(xOf(i), yOf(s.strategy));
+    else ctx.lineTo(xOf(i), yOf(s.strategy));
+  });
+  ctx.strokeStyle = '#F4CE74';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // X-axis period labels
+  ctx.fillStyle = '#B8C4D2';
+  ctx.font = '700 10px "Outfit", sans-serif';
+  ctx.textAlign = 'center';
+  series.forEach((s, i) => {
+    if (i % 3 === 0 || i === series.length - 1) {
+      ctx.fillText(s.label, xOf(i), h - 10);
+    }
+  });
+}
+

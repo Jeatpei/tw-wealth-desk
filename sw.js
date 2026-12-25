@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tw-wealth-desk-v1';
+const CACHE_NAME = 'tw-wealth-desk-v2';
 const ASSETS = [
   './',
   './index.html',

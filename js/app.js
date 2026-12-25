@@ -3,9 +3,18 @@ import {
   POPULAR_TW_SECURITIES,
   PORTFOLIO_TEMPLATES,
   TRADINGVIEW_SYMBOLS,
-  DISCIPLINE_RULES
+  DISCIPLINE_RULES,
+  STRESS_SCENARIOS,
+  HISTORICAL_TW_CYCLES,
+  BACKTEST_STRATEGIES
 } from '../data/presets.js';
-import { drawDonutChart, drawDividendBarChart, drawCompoundCurve } from './charts.js';
+import {
+  drawDonutChart,
+  drawDividendBarChart,
+  drawCompoundCurve,
+  drawStressCurve,
+  drawBacktestChart
+} from './charts.js';
 
 const STORAGE_KEY = 'tw_wealth_desk_v1';
 
@@ -63,7 +72,10 @@ const ui = {
   tvLoaded: false,
   activeTvSymbol: TRADINGVIEW_SYMBOLS[0].symbol,
   pkA: state.portfolios[0]?.id || '',
-  pkB: state.portfolios[1]?.id || state.portfolios[0]?.id || ''
+  pkB: state.portfolios[1]?.id || state.portfolios[0]?.id || '',
+  stressShock: -15,
+  btStrategy: 'buyhold',
+  btInitialTouched: false
 };
 
 function saveState() {
@@ -890,6 +902,285 @@ function openHoldingModal(editId = null) {
 }
 
 // =========================================================
+// TAB 8: Stress Test & Vibe-Trading 8-Year Backtest Lab
+// =========================================================
+function getHoldingBeta(h) {
+  if (h.type === '債券ETF') return -0.22; // 股災避險反向彈性
+  if (h.type === '個股') return 1.15;
+  const highDivCodes = new Set(['00878', '0056', '00919', '00713', '00929']);
+  if (highDivCodes.has(h.code) || Number(h.yieldPct) >= 6.0) return 0.78;
+  return 1.0;
+}
+
+function computeStressAtShock(pf, shockPct) {
+  const base = computePortfolioMetrics(pf);
+  const shock = shockPct / 100;
+
+  let stressedStockVal = 0;
+  (pf.holdings || []).forEach((h) => {
+    const beta = getHoldingBeta(h);
+    const mult = Math.max(0.05, 1 + shock * beta);
+    stressedStockVal += h.shares * h.price * mult;
+  });
+  const stockDiff = stressedStockVal - base.stockValue;
+  const stockPct = base.stockValue > 0 ? (stockDiff / base.stockValue) * 100 : 0;
+
+  const baseSpot = pf.txSpot || 23200;
+  const stressedSpot = Math.round(baseSpot * (1 + shock));
+  let stressedFutPnl = 0;
+  let futMaintMargin = 0;
+  (pf.futures || []).forEach((f) => {
+    const res = calcFuturesPosPnL(f, stressedSpot);
+    stressedFutPnl += res.pnl;
+    futMaintMargin += res.maintMargin;
+  });
+  const futDiffFromNow = stressedFutPnl - base.futPnl;
+  const stressedFutEquity = (Number(pf.futuresAccountCash) || 0) + stressedFutPnl;
+  const maintRatio = futMaintMargin > 0 ? (stressedFutEquity / futMaintMargin) * 100 : null;
+  const safeTargetEquity = futMaintMargin * 2.0; // 200% 安全水位
+  const rescueNeeded = futMaintMargin > 0 ? Math.max(0, safeTargetEquity - stressedFutEquity) : 0;
+
+  const stressedNetWorth = stressedStockVal + base.cash + Math.max(0, stressedFutEquity);
+  const netWorthDiff = stressedNetWorth - base.netWorth;
+
+  return {
+    base,
+    shockPct,
+    stressedSpot,
+    stressedStockVal,
+    stockDiff,
+    stockPct,
+    stressedFutPnl,
+    futDiffFromNow,
+    stressedFutEquity,
+    futMaintMargin,
+    maintRatio,
+    rescueNeeded,
+    stressedNetWorth,
+    netWorthDiff
+  };
+}
+
+function renderStressTest() {
+  const pf = getActivePortfolio();
+  const shock = ui.stressShock;
+  const res = computeStressAtShock(pf, shock);
+
+  // Scenario pills highlight
+  const pillsWrap = document.getElementById('stress-scenario-pills');
+  pillsWrap.innerHTML = '';
+  STRESS_SCENARIOS.forEach((sc) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `sym-pill${shock === sc.shock ? ' active' : ''}`;
+    btn.textContent = sc.label;
+    btn.addEventListener('click', () => {
+      ui.stressShock = sc.shock;
+      document.getElementById('stress-shock-slider').value = String(sc.shock);
+      renderStressTest();
+    });
+    pillsWrap.appendChild(btn);
+  });
+
+  const activeSc = STRESS_SCENARIOS.find((s) => s.shock === shock);
+  document.getElementById('stress-scenario-desc').textContent = activeSc
+    ? activeSc.desc
+    : shock < 0
+      ? `自訂大盤下跌 ${Math.abs(shock)}% 壓力情境`
+      : `自訂大盤上漲 +${shock}% 順風情境`;
+
+  const disp = document.getElementById('stress-shock-display');
+  disp.textContent = `${shock > 0 ? '+' : ''}${shock}%`;
+  disp.className = `tx-spot-big num ${shock > 0 ? 'up' : shock < 0 ? 'down' : 'gold'}`;
+  document.getElementById('stress-tx-after').textContent =
+    `台指壓測點數：${res.stressedSpot.toLocaleString('zh-TW')} 點（原 ${(pf.txSpot || 23200).toLocaleString('zh-TW')} 點）`;
+
+  // KPIs
+  document.getElementById('st-networth').textContent = fmtTWD(res.stressedNetWorth);
+  const nwPct = res.base.netWorth > 0 ? (res.netWorthDiff / res.base.netWorth) * 100 : 0;
+  document.getElementById('st-networth-diff').textContent =
+    `變化 ${fmtTWD(res.netWorthDiff, true)} (${nwPct >= 0 ? '+' : ''}${nwPct.toFixed(1)}%)`;
+
+  const stDiffEl = document.getElementById('st-stock-diff');
+  stDiffEl.textContent = fmtTWD(res.stockDiff, true);
+  stDiffEl.className = `kpi-val maskable ${res.stockDiff > 0 ? 'up' : res.stockDiff < 0 ? 'down' : ''}`;
+  document.getElementById('st-stock-pct').textContent =
+    `現股加權波動 ${res.stockPct >= 0 ? '+' : ''}${res.stockPct.toFixed(1)}%`;
+
+  const futDiffEl = document.getElementById('st-fut-diff');
+  futDiffEl.textContent = fmtTWD(res.stressedFutPnl, true);
+  futDiffEl.className = `kpi-val maskable ${res.stressedFutPnl > 0 ? 'up' : res.stressedFutPnl < 0 ? 'down' : ''}`;
+  document.getElementById('st-fut-equity').textContent = `壓測後期貨權益 ${fmtTWD(res.stressedFutEquity)}`;
+
+  const mrEl = document.getElementById('st-maint-ratio');
+  const rescueEl = document.getElementById('st-rescue-cash');
+  const badge = document.getElementById('stress-verdict-badge');
+  const verdict = document.getElementById('stress-verdict-box');
+
+  if (res.maintRatio === null) {
+    mrEl.textContent = '無期貨';
+    mrEl.className = 'kpi-val num gold';
+    rescueEl.textContent = `備用現金 ${fmtTWD(res.base.cash)} 可逢低加碼`;
+    badge.className = 'radar-badge buy';
+    badge.textContent = '🛡️ 無槓桿安全';
+    verdict.className = 'stress-verdict-box safe';
+    verdict.innerHTML =
+      shock <= -15
+        ? `✅ <strong>撐得住！</strong>目前沒有台指期槓桿，大盤急跌 <strong>${Math.abs(shock)}%</strong> 時不會有斷頭風險；你帳上還有 <strong>${fmtTWD(res.base.cash)}</strong> 備用現金可以分批撿便宜！`
+        : `✅ 目前組合零期貨槓桿，在此情境下資產結構非常穩健。`;
+  } else {
+    mrEl.textContent = `${Math.max(0, res.maintRatio).toFixed(0)}%`;
+    if (res.maintRatio < 100) {
+      mrEl.className = 'kpi-val num up';
+      rescueEl.textContent = `須補 ${fmtTWD(res.rescueNeeded)} 回 200% 安全線`;
+      badge.className = 'radar-badge sell';
+      badge.textContent = '🚨 追繳／斷頭警報';
+      verdict.className = 'stress-verdict-box danger';
+      verdict.innerHTML =
+        `🚨 <strong>警報：撐不住！</strong>大盤若來到 <strong>${shock}%（${res.stressedSpot.toLocaleString('zh-TW')} 點）</strong>，你的台指期維持率會跌破 100% 觸發盤中追繳／強制平倉！建議：先減少期貨口數，或預先備妥至少 <strong>${fmtTWD(res.rescueNeeded)}</strong> 現金隨時補保證金。`;
+    } else if (res.maintRatio < 200) {
+      mrEl.className = 'kpi-val num warn';
+      rescueEl.textContent = `補 ${fmtTWD(res.rescueNeeded)} 可拉回 200%`;
+      badge.className = 'radar-badge warn';
+      badge.textContent = '⚠️ 高壓警戒區';
+      verdict.className = 'stress-verdict-box warn';
+      verdict.innerHTML =
+        `⚠️ <strong>勉強撐住但壓力偏高：</strong>此情境下期貨維持率降至 <strong>${res.maintRatio.toFixed(0)}%</strong>，雖然尚未跌破追繳線，但再續跌就會拉警報；建議留足 <strong>${fmtTWD(res.rescueNeeded)}</strong> 當緩衝金。`;
+    } else {
+      mrEl.className = 'kpi-val num down';
+      rescueEl.textContent = '高於 200% 安全水位';
+      badge.className = 'radar-badge buy';
+      badge.textContent = '🛡️ 維持率安全';
+      verdict.className = 'stress-verdict-box safe';
+      verdict.innerHTML =
+        `✅ <strong>穩穩撐住！</strong>即使大盤出現 <strong>${shock > 0 ? '+' : ''}${shock}%</strong> 波動，你的台指期維持率仍高達 <strong>${res.maintRatio.toFixed(0)}%</strong>，保證金防禦力非常充足！`;
+    }
+  }
+
+  // Draw full stress sweep curve (-45% to +25% step 5%)
+  const sweep = [];
+  for (let s = -45; s <= 25; s += 5) {
+    const pt = computeStressAtShock(pf, s);
+    sweep.push({
+      shock: s,
+      netWorth: pt.stressedNetWorth,
+      marginDanger: pt.maintRatio !== null && pt.maintRatio < 100
+    });
+  }
+  drawStressCurve(document.getElementById('stress-canvas'), sweep, shock);
+}
+
+function renderBacktest() {
+  const pf = getActivePortfolio();
+  const base = computePortfolioMetrics(pf);
+  const initInput = document.getElementById('bt-initial');
+  if (!ui.btInitialTouched) {
+    initInput.value = String(Math.max(100000, Math.round(base.netWorth / 10000) * 10000 || 1000000));
+  }
+
+  const startCapital = Math.max(100000, Number(initInput.value) || 1000000);
+  const stratId = ui.btStrategy;
+  const stratMeta = BACKTEST_STRATEGIES.find((s) => s.id === stratId) || BACKTEST_STRATEGIES[0];
+  document.getElementById('bt-strategy-desc').textContent = `📌 策略說明：${stratMeta.desc}`;
+
+  // Derive current portfolio asset weights (fallback to balanced if empty)
+  const totalAssets = base.netWorth > 0 ? base.netWorth : 1;
+  let wMkt = 0;
+  let wDiv = 0;
+  let wEq = 0;
+  let wBond = 0;
+  let wCash = base.cash / totalAssets;
+
+  (pf.holdings || []).forEach((h) => {
+    const w = (h.shares * h.price) / totalAssets;
+    if (h.type === '債券ETF') wBond += w;
+    else if (h.type === '個股') wEq += w;
+    else if (Number(h.yieldPct) >= 6.0 || ['00878', '0056', '00919', '00713', '00929'].includes(h.code)) wDiv += w;
+    else wMkt += w;
+  });
+
+  if (wMkt + wDiv + wEq + wBond <= 0.05) {
+    wMkt = 0.4;
+    wDiv = 0.4;
+    wCash = 0.2;
+  }
+
+  const series = [{ label: '起始', strategy: startCapital, benchmark: startCapital }];
+  let stratVal = startCapital;
+  let benchVal = startCapital;
+  let totalContributed = startCapital;
+  let peak = startCapital;
+  let maxDd = 0;
+
+  HISTORICAL_TW_CYCLES.forEach((cyc) => {
+    let periodRet =
+      wMkt * cyc.mkt +
+      wDiv * cyc.div +
+      wEq * cyc.eq +
+      wBond * cyc.bond +
+      wCash * 0.008;
+
+    if (stratId === 'dca') {
+      const add = 120000;
+      stratVal += add;
+      benchVal += add;
+      totalContributed += add;
+    } else if (stratId === 'dipbuy') {
+      const add = cyc.mkt < 0 ? 180000 : 60000;
+      stratVal += add;
+      benchVal += 120000;
+      totalContributed += add;
+    } else if (stratId === 'tx_hedged') {
+      // Trend-following micro-futures overlay with strict -4% stop-loss cap per half-year
+      const txOverlay = cyc.txWave > 0 ? cyc.txWave * 0.35 : Math.max(-0.04, cyc.txWave * 0.25);
+      periodRet += txOverlay;
+    }
+
+    stratVal = Math.max(10000, stratVal * (1 + periodRet));
+    benchVal = Math.max(10000, benchVal * (1 + cyc.mkt));
+
+    if (stratVal > peak) peak = stratVal;
+    const dd = peak > 0 ? ((stratVal - peak) / peak) * 100 : 0;
+    if (dd < maxDd) maxDd = dd;
+
+    series.push({ label: cyc.label, strategy: stratVal, benchmark: benchVal });
+  });
+
+  const totalRetPct = ((stratVal - totalContributed) / totalContributed) * 100;
+  const benchRetPct = ((benchVal - startCapital) / startCapital) * 100;
+  const cagr = (Math.pow(stratVal / totalContributed, 1 / 8) - 1) * 100;
+  const alpha = totalRetPct - benchRetPct;
+
+  document.getElementById('bt-final').textContent = fmtTWD(stratVal);
+  document.getElementById('bt-bench-final').textContent = `同期 0050 大盤基準：${fmtTWD(benchVal)}`;
+
+  const trEl = document.getElementById('bt-total-ret');
+  trEl.textContent = `${totalRetPct >= 0 ? '+' : ''}${totalRetPct.toFixed(1)}%`;
+  trEl.className = `kpi-val ${totalRetPct >= 0 ? 'up' : 'down'}`;
+
+  document.getElementById('bt-alpha').textContent =
+    `對比 0050 報酬差：${alpha >= 0 ? '+' : ''}${alpha.toFixed(1)}%`;
+  document.getElementById('bt-cagr').textContent = `${cagr >= 0 ? '+' : ''}${cagr.toFixed(1)}%`;
+  document.getElementById('bt-mdd').textContent = `${maxDd.toFixed(1)}%`;
+
+  const diag = document.getElementById('bt-diagnosis');
+  const riskGrade = Math.abs(maxDd) < 16 ? '穩健抗震型 🛡️' : Math.abs(maxDd) < 25 ? '平衡成長型 ⚖️' : '積極高波動型 🚀';
+  diag.innerHTML = `
+    <div class="swap-delta-row"><span>🧪 Vibe 策略體質診斷</span><strong class="gold">${riskGrade}</strong></div>
+    <div class="swap-delta-row"><span>目前模擬權重結構</span><span>市值 ${(wMkt * 100).toFixed(0)}% ・ 高息 ${(wDiv * 100).toFixed(0)}% ・ 個股 ${(wEq * 100).toFixed(0)}% ・ 現金 ${(wCash * 100).toFixed(0)}%</span></div>
+    <div style="margin-top:6px;font-size:0.82rem;color:var(--ink-secondary);">
+      💡 <strong>操盤室點評：</strong>此策略在 2019–2026 多空循環中最痛曾回撤 <strong>${maxDd.toFixed(1)}%</strong>；${
+        Math.abs(maxDd) > 22
+          ? '波動較大，若同時持有台指期貨，務必搭配「情境壓力測試」確保大跌 20% 時維持率仍高於 200%。'
+          : '高股息與現金發揮了不錯的抗震緩衝效果，適合長期紀律執行！'
+      }
+    </div>
+  `;
+
+  drawBacktestChart(document.getElementById('bt-canvas'), series);
+}
+
+// =========================================================
 // Master Render & Navigation
 // =========================================================
 function switchTab(tabId) {
@@ -898,6 +1189,12 @@ function switchTab(tabId) {
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === `panel-${tabId}`));
 
   if (tabId === 'overview') renderOverview();
+  if (tabId === 'stress') {
+    setTimeout(() => {
+      renderStressTest();
+      renderBacktest();
+    }, 20);
+  }
   if (tabId === 'dividends') setTimeout(renderDividendsAndCompounding, 20);
   if (tabId === 'market') mountTradingViewWidgets(false);
 }
@@ -908,6 +1205,10 @@ function renderAll() {
   renderHoldings();
   renderFutures();
   renderLab();
+  if (ui.activeTab === 'stress') {
+    renderStressTest();
+    renderBacktest();
+  }
   if (ui.activeTab === 'dividends') renderDividendsAndCompounding();
   renderJournal();
 }
@@ -1220,6 +1521,36 @@ function initEvents() {
     e.target.value = '';
   });
 
+  // Module 8: Stress Test & Backtest Events
+  document.getElementById('stress-shock-slider').addEventListener('input', (e) => {
+    ui.stressShock = Number(e.target.value);
+    renderStressTest();
+  });
+
+  const btSel = document.getElementById('bt-strategy');
+  btSel.innerHTML = '';
+  BACKTEST_STRATEGIES.forEach((s) => {
+    const opt = document.createElement('option');
+    opt.value = s.id;
+    opt.textContent = s.name;
+    btSel.appendChild(opt);
+  });
+  btSel.value = ui.btStrategy;
+  btSel.addEventListener('change', (e) => {
+    ui.btStrategy = e.target.value;
+    renderBacktest();
+  });
+
+  document.getElementById('bt-initial').addEventListener('input', () => {
+    ui.btInitialTouched = true;
+    renderBacktest();
+  });
+
+  document.getElementById('btn-run-backtest').addEventListener('click', () => {
+    renderBacktest();
+    showToast('🧪 已完成 2019–2026 台股策略歷史回測！');
+  });
+
   // Modal closes
   document.querySelectorAll('[data-close]').forEach((btn) => {
     btn.addEventListener('click', () => document.getElementById(btn.dataset.close)?.classList.remove('open'));
@@ -1232,6 +1563,10 @@ function initEvents() {
 
   window.addEventListener('resize', () => {
     if (ui.activeTab === 'dividends') renderDividendsAndCompounding();
+    if (ui.activeTab === 'stress') {
+      renderStressTest();
+      renderBacktest();
+    }
   });
 }
 

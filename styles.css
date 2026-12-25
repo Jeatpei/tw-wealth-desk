@@ -1026,6 +1026,32 @@ body.privacy-masked .maskable {
   transform: translateX(-50%) translateY(0);
 }
 
+/* Module 8 Stress Verdict Banner */
+.stress-verdict-box {
+  padding: 13px 15px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-inset);
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.stress-verdict-box.safe {
+  border-color: rgba(30, 194, 129, 0.45);
+  background: var(--tw-down-bg);
+}
+
+.stress-verdict-box.warn {
+  border-color: rgba(242, 169, 59, 0.5);
+  background: var(--warn-bg);
+}
+
+.stress-verdict-box.danger {
+  border-color: rgba(240, 82, 82, 0.55);
+  background: var(--tw-up-bg);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 1024px) {
   .topbar {

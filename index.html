@@ -458,10 +458,138 @@
           </div>
         </div>
       </section>
+
+      <!-- ===================================================
+           PANEL 8: 策略歷史回測＆情境壓力測試 (Vibe-Trading Stress & Backtest Lab)
+           =================================================== -->
+      <section id="panel-stress" class="panel" aria-labelledby="stress-h2">
+        <!-- Part A: Market Crash Stress Test -->
+        <div class="card" style="margin-bottom:14px;">
+          <div class="card-head">
+            <div>
+              <h2 id="stress-h2">🧪 情境壓力測試（崩盤時你的組合跟期貨撐得住嗎？）</h2>
+              <p class="card-sub">依個股、市值 ETF、高股息、債券 Beta 彈性與台指期點數跌幅，精準壓測淨值與保證金維持率</p>
+            </div>
+            <span id="stress-verdict-badge" class="radar-badge buy">🛡️ 安全防線</span>
+          </div>
+
+          <div id="stress-scenario-pills" class="symbol-pills"></div>
+
+          <div class="futures-sim-bar" style="margin-bottom:14px;">
+            <div class="sim-top-row">
+              <div>
+                <div style="font-size:0.78rem;color:var(--ink-muted);font-weight:700;">自訂大盤衝擊幅度（拖動滑桿測試任意崩跌或大漲情境）</div>
+                <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;">
+                  <span id="stress-shock-display" class="tx-spot-big num down">-15%</span>
+                  <span id="stress-tx-after" style="font-size:0.86rem;font-weight:800;color:var(--ink-secondary);">台指壓測點數：19,720 點</span>
+                </div>
+              </div>
+              <div id="stress-scenario-desc" style="font-size:0.82rem;color:var(--gold-bright);font-weight:700;"></div>
+            </div>
+            <input type="range" id="stress-shock-slider" class="tx-slider" min="-50" max="30" step="1" value="-15" aria-label="大盤漲跌幅壓力測試" />
+          </div>
+
+          <div id="stress-verdict-box" class="stress-verdict-box"></div>
+
+          <div class="dashboard-split" style="margin-top:14px;margin-bottom:0;">
+            <div>
+              <div class="kpi-grid" style="grid-template-columns:repeat(2, minmax(0, 1fr));margin-bottom:0;">
+                <div class="kpi-card">
+                  <div class="kpi-label">壓測後總淨資產</div>
+                  <div id="st-networth" class="kpi-val gold maskable">NT$ 0</div>
+                  <div id="st-networth-diff" class="kpi-meta maskable">變化 NT$ 0</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">現股壓測帳面變動</div>
+                  <div id="st-stock-diff" class="kpi-val maskable">NT$ 0</div>
+                  <div id="st-stock-pct" class="kpi-meta">現股波動 0.0%</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">台指期壓測損益</div>
+                  <div id="st-fut-diff" class="kpi-val maskable">NT$ 0</div>
+                  <div id="st-fut-equity" class="kpi-meta maskable">期貨權益 NT$ 0</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">壓測後保證金維持率</div>
+                  <div id="st-maint-ratio" class="kpi-val num">—</div>
+                  <div id="st-rescue-cash" class="kpi-meta maskable">無需補保證金</div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div style="font-size:0.8rem;font-weight:800;color:var(--ink-muted);margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                <span>📊 全區間抗跌曲線（-45% ～ +25%）</span>
+                <span style="color:var(--tw-up);">紅底區塊＝期貨維持率跌破 100% 斷頭警戒區</span>
+              </div>
+              <div class="chart-canvas-box">
+                <canvas id="stress-canvas"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Part B: Vibe-Trading 8-Year Strategy Backtest Lab -->
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>📈 策略歷史回測實驗室（2019–2026 台股多空 8 年實戰模擬）</h2>
+              <p class="card-sub">借鏡 Vibe-Trading 概念：以你目前的持股結構經歷 2020 疫情急殺、2022 升息熊市與 2024 AI 大多頭，對比大盤 0050！</p>
+            </div>
+            <button type="button" id="btn-run-backtest" class="btn btn-gold btn-sm">🧪 重新執行回測</button>
+          </div>
+
+          <div class="form-grid-2" style="margin-bottom:12px;">
+            <div class="field" style="margin-bottom:0;">
+              <label for="bt-strategy">選擇回測操盤策略</label>
+              <select id="bt-strategy"></select>
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label for="bt-initial">回測起始本金（預設帶入目前總淨資產，可自改）</label>
+              <input type="number" id="bt-initial" min="100000" step="100000" value="1000000" />
+            </div>
+          </div>
+
+          <div id="bt-strategy-desc" style="font-size:0.82rem;color:var(--ink-secondary);margin-bottom:12px;"></div>
+
+          <div class="kpi-grid" style="margin-bottom:14px;">
+            <div class="kpi-card highlight">
+              <div class="kpi-label">8 年期末資產</div>
+              <div id="bt-final" class="kpi-val gold maskable">NT$ 0</div>
+              <div id="bt-bench-final" class="kpi-meta maskable">大盤 0050 基準：NT$ 0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">累計總報酬率</div>
+              <div id="bt-total-ret" class="kpi-val up">+0.0%</div>
+              <div id="bt-alpha" class="kpi-meta">對比大盤超額：0.0%</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">年化報酬率 (CAGR)</div>
+              <div id="bt-cagr" class="kpi-val gold">0.0%</div>
+              <div class="kpi-meta">含股息複利再投入</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">最大回撤 (MDD)</div>
+              <div id="bt-mdd" class="kpi-val down">-0.0%</div>
+              <div class="kpi-meta">歷史高點到低點最痛跌幅</div>
+            </div>
+          </div>
+
+          <div style="font-size:0.8rem;font-weight:800;color:var(--ink-muted);margin-bottom:6px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+            <span>🟡 暖金實線：你的策略資產曲線</span>
+            <span style="color:var(--sky);">🔵 天藍虛線：同期台股大盤 (0050 含息) 基準線</span>
+          </div>
+          <div class="chart-canvas-box">
+            <canvas id="bt-canvas"></canvas>
+          </div>
+
+          <div id="bt-diagnosis" class="swap-result" style="margin-top:12px;"></div>
+        </div>
+      </section>
     </main>
   </div>
 
-  <!-- Bottom 7-Module Command Dock -->
+  <!-- Bottom 8-Module Command Dock -->
   <nav class="command-dock" aria-label="操盤室功能切換列">
     <button type="button" class="dock-tab active" data-tab="overview" id="dock-overview">
       <span class="dock-ico">🏛️</span><span>操盤大螢幕</span>
@@ -474,6 +602,9 @@
     </button>
     <button type="button" class="dock-tab" data-tab="lab" id="dock-lab">
       <span class="dock-ico">⚖️</span><span>組合替換PK</span>
+    </button>
+    <button type="button" class="dock-tab" data-tab="stress" id="dock-stress">
+      <span class="dock-ico">🧪</span><span>回測＆壓測</span>
     </button>
     <button type="button" class="dock-tab" data-tab="dividends" id="dock-dividends">
       <span class="dock-ico">🧧</span><span>股息＆複利</span>

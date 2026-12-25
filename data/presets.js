@@ -108,3 +108,41 @@ export const DISCIPLINE_RULES = [
   '買進的 ETF／個股符合目前大盤趨勢與自己的資產配置目標？',
   '投入的資金都是閒錢，不會影響緊急預備金與家庭開銷？'
 ];
+
+// 5 大台股歷史崩盤與極端情境壓力測試預設
+export const STRESS_SCENARIOS = [
+  { id: 'dip10', label: '📉 健康修正 -10%', shock: -10, desc: '波段回測季線的常見修正幅度' },
+  { id: 'yen15', label: '🌪️ 急殺洗盤 -15%', shock: -15, desc: '類似 2024/08 日圓套利急殺，考驗台指期維持率' },
+  { id: 'bear25', label: '🐻 升息空頭 -25%', shock: -25, desc: '類似 2022 暴力升息空頭年，成長股回檔較深' },
+  { id: 'covid30', label: '🦠 黑天鵝熔斷 -30%', shock: -30, desc: '類似 2020 疫情恐慌急崩，債券 ETF 具避險效果' },
+  { id: 'crash45', label: '💥 極端海嘯 -45%', shock: -45, desc: '類似 2008 金融海嘯級生存底線壓力測試' }
+];
+
+// 近 8 年（2019-2026）台股半年度歷史週期報酬模型（含 2020 Q1 疫情急跌、2022 熊市、2024 AI 噴出）
+// mkt: 大盤/0050含息, div: 高股息含息, eq: 權值成長股, bond: 長天期美債ETF, txWave: 台指期波段行情
+export const HISTORICAL_TW_CYCLES = [
+  { label: '19H1', mkt: 0.105, div: 0.082, eq: 0.130, bond: 0.075, txWave: 0.09 },
+  { label: '19H2', mkt: 0.125, div: 0.095, eq: 0.185, bond: 0.052, txWave: 0.12 },
+  { label: '20Q1', mkt: -0.185, div: -0.140, eq: -0.165, bond: 0.115, txWave: -0.21 },
+  { label: '20H2', mkt: 0.420, div: 0.280, eq: 0.560, bond: -0.020, txWave: 0.38 },
+  { label: '21H1', mkt: 0.165, div: 0.145, eq: 0.140, bond: -0.065, txWave: 0.15 },
+  { label: '21H2', mkt: 0.072, div: 0.068, eq: 0.090, bond: 0.025, txWave: 0.06 },
+  { label: '22H1', mkt: -0.175, div: -0.110, eq: -0.220, bond: -0.135, txWave: -0.19 },
+  { label: '22H2', mkt: -0.055, div: -0.025, eq: -0.060, bond: -0.050, txWave: -0.07 },
+  { label: '23H1', mkt: 0.185, div: 0.215, eq: 0.250, bond: 0.035, txWave: 0.17 },
+  { label: '23H2', mkt: 0.078, div: 0.110, eq: 0.065, bond: 0.015, txWave: 0.07 },
+  { label: '24H1', mkt: 0.240, div: 0.120, eq: 0.460, bond: -0.028, txWave: 0.23 },
+  { label: '24H2', mkt: 0.052, div: 0.035, eq: 0.115, bond: 0.012, txWave: 0.04 },
+  { label: '25H1', mkt: -0.065, div: -0.042, eq: -0.080, bond: 0.040, txWave: -0.08 },
+  { label: '25H2', mkt: 0.160, div: 0.115, eq: 0.210, bond: 0.025, txWave: 0.15 },
+  { label: '26H1', mkt: 0.068, div: 0.058, eq: 0.095, bond: 0.022, txWave: 0.06 },
+  { label: '26H2', mkt: 0.055, div: 0.048, eq: 0.075, bond: 0.018, txWave: 0.05 }
+];
+
+export const BACKTEST_STRATEGIES = [
+  { id: 'buyhold', name: '💎 目前組合：買進持有＋股息再投入', desc: '依目前組合的 ETF／個股／債券／現金比例，完整經歷 2019–2026 多空循環' },
+  { id: 'dca', name: '📅 紀律定期定額 DCA（崩盤不停扣）', desc: '每半年固定投入 12 萬（約月投 2 萬）逢低累積更多股數' },
+  { id: 'dipbuy', name: '🎯 空頭加碼法（大跌時期現金加倍買）', desc: '遇到市場下跌區間自動加倍投入備用現金，拉低持股均價' },
+  { id: 'tx_hedged', name: '⚡ 組合＋台指期嚴守停損波段（風控版）', desc: '順勢加乘多頭報酬，遇急跌區間強制停損鎖住最大虧損' }
+];
+
